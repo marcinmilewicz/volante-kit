@@ -188,12 +188,6 @@ section { padding: 0 24px; }
 }
 @keyframes blink { 50% { opacity: 0; } }
 .hero-sub { max-width: 36em; margin: 18px auto 0; color: var(--text-muted); font-size: 18px; }
-.hero-sub strong { color: var(--text); font-weight: 600; }
-.hero-points { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; max-width: 900px; margin: 30px auto 0; padding: 0; list-style: none; text-align: left; }
-.hero-points li { color: var(--text-muted); font-size: 14.5px; line-height: 1.5; }
-.hero-points strong { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--text); font: 600 15px var(--font-ui); }
-.hero-points strong::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--accent); }
-@media (max-width: 720px) { .hero-points { grid-template-columns: 1fr; max-width: 420px; } }
 .hero-cta { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 34px; }
 .hero-buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 22px; }
 .note { margin: 22px 0 0; color: var(--text-muted); font: 13px/1.7 var(--font-mono); }
@@ -329,6 +323,16 @@ section { padding: 0 24px; }
 .kind { display: inline-block; min-width: 82px; margin-right: 10px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--blue) 45%, var(--border)); border-radius: 6px; color: var(--blue); font: 12px/1.6 var(--font-mono); text-align: center; }
 
 .more { margin: 36px 0 0; text-align: center; color: var(--text-muted); font-size: 15px; }
+
+/* The pitch at the end of the first section: one sentence and three points. */
+.pitch { max-width: 1000px; margin: 64px auto 0; padding-top: 44px; border-top: 1px solid var(--border); text-align: center; }
+.pitch-lead { max-width: 40em; margin: 0 auto; color: var(--text-muted); font-size: 18px; }
+.pitch-lead strong { color: var(--text); font-weight: 600; }
+.pitch-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 34px; margin: 30px 0 0; padding: 0; list-style: none; text-align: left; }
+.pitch-points li { color: var(--text-muted); font-size: 15px; line-height: 1.5; }
+.pitch-points strong { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; color: var(--text); font: 600 15px var(--font-ui); }
+.pitch-points strong::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--accent); }
+@media (max-width: 720px) { .pitch-points { grid-template-columns: 1fr; } }
 
 /* A step most readers skip: one line until clicked. */
 .extra { max-width: 1000px; margin: 48px auto 0; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }

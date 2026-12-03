@@ -9,12 +9,7 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
   <div class="hero-mark" aria-hidden="true">{% include logo.svg %}</div>
   <h1>volante-kit</h1>
   <p class="hero-lead"><span class="typed" data-text="{{ site.tagline }}">{{ site.tagline }}</span><span class="block-cursor" aria-hidden="true"></span></p>
-  <p class="hero-sub"><strong>A deterministic software factory loop for Claude Code.</strong> A plan becomes a queue of small tasks. Each one is built by a fresh subagent, committed, and checked by your gates - red ones come back as fix tasks. The same loop in every repo, one dashboard over all of them, even on your other machines.</p>
-  <ul class="hero-points">
-    <li><strong>Deterministic loop</strong>The same steps every run, the queue as the only memory, nothing left to the agent's mood.</li>
-    <li><strong>Every repo</strong>One core, generated into each project; <code>check</code> catches a hand edit.</li>
-    <li><strong>Every machine</strong>One dashboard follows the laptop and the homelab, over Tailscale or SSH.</li>
-  </ul>
+  <p class="hero-sub">A mini software factory loop for Claude Code. A plan becomes a queue of small tasks, every task runs in a fresh subagent, and the gates run once at the end. One core, generated into every repo you work in.</p>
   <div class="hero-cta">
     <button class="install-cmd" type="button" data-copy="npx volante-kit@{{ v }} init" aria-label="Copy the install command">
       <span class="dollar">$</span><code>npx volante-kit@{{ v }} init</code>
@@ -57,6 +52,14 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
     <p><strong>many repos, many machines</strong>List them once in <code>~/.config/volante-kit/ui.json</code>. Reach it over SSH or Tailscale; other machines join as <code>remotes</code>.</p>
   </div>
   <p class="more"><a href="{{ site.links.github }}/blob/main/ui/README.md">The dashboard's README</a> covers SSH, Tailscale, other machines and running it as a service.</p>
+  <div class="pitch">
+    <p class="pitch-lead"><strong>A deterministic software factory loop for Claude Code.</strong> A plan becomes a queue of small tasks. Each one is built by a fresh subagent, committed, and checked by your gates - red ones come back as fix tasks. The same loop in every repo, one dashboard over all of them, even on your other machines.</p>
+    <ul class="pitch-points">
+      <li><strong>Deterministic loop</strong>The same steps every run, the queue as the only memory, nothing left to the agent's mood.</li>
+      <li><strong>Every repo</strong>One core, generated into each project; <code>check</code> catches a hand edit.</li>
+      <li><strong>Every machine</strong>One dashboard follows the laptop and the homelab, over Tailscale or SSH.</li>
+    </ul>
+  </div>
 </section>
 
 <section class="block" id="preview">
