@@ -22,11 +22,40 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
     </div>
   </div>
   <p class="note">Node 22+ · Claude Code &amp; Codex · zero dependencies · MIT</p>
-  <a class="scroll-hint" href="#preview" aria-label="Scroll to the examples">scroll<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></a>
+  <a class="scroll-hint" href="#dashboard" aria-label="Scroll to the dashboard">scroll<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></a>
 </section>
 
-<section class="block block-first" id="preview">
+<section class="block block-first" id="dashboard">
   <p class="eyebrow"><b>01</b>In action</p>
+  <h2>Watch it work.</h2>
+  <p class="lead">A local web dashboard over the queues of one repo - or of all your repos and machines: what is done and what is next, what waits for you, whether the work passed the gates, and a live log of what the agents do right now. Below is the real thing, running on sample data.</p>
+  <div class="views" role="tablist" aria-label="Dashboard views">
+    <button type="button" role="tab" class="on" aria-selected="true" data-view="#/">All projects</button>
+    <button type="button" role="tab" aria-selected="false" data-view="#/p/my-app/queue/auth">A queue</button>
+    <button type="button" role="tab" aria-selected="false" data-view="#/log/my-app/T02-02/auth">Live log + a task</button>
+    <button type="button" role="tab" aria-selected="false" data-view="#/waiting">Waiting for you</button>
+  </div>
+  <div class="dash" data-demo="{{ '/demo/' | relative_url }}">
+    <div class="dash-bar">
+      <span class="dash-url"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>localhost:4317</span>
+      <a class="dash-open" href="{{ '/demo/' | relative_url }}" target="_blank" rel="noopener">Open the full demo <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="dash-view">
+      <iframe title="The volante-kit dashboard, a live demo with sample data" tabindex="0" loading="lazy"></iframe>
+      <div class="dash-hint" aria-hidden="true">It is the real dashboard on sample data - click around: tasks, the log, the drawer.</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p><strong>what waits for you</strong>Every <code>decision</code>, <code>check</code>, <code>action</code> and <code>session</code> across repos, with a Done button and a desktop notification when a new one appears.</p>
+    <p><strong>live log</strong>Claude Code sessions, <code>spec-run</code> subagents, the headless loop and gate runs - one stream. A task in it opens its steps beside the log.</p>
+    <p><strong>read-only by default</strong>It only reads the repo, except marking a user task done and removing a queue - each a git commit you can undo.</p>
+    <p><strong>many repos, many machines</strong>List them once in <code>~/.config/volante-kit/ui.json</code>. Reach it over SSH or Tailscale; other machines join as <code>remotes</code>.</p>
+  </div>
+  <p class="more"><a href="{{ site.links.github }}/blob/main/ui/README.md">The dashboard's README</a> covers SSH, Tailscale, other machines and running it as a service.</p>
+</section>
+
+<section class="block" id="preview">
+  <p class="eyebrow"><b>02</b>Commands</p>
   <h2>Every skill, one command.</h2>
   <p class="lead">Pick a command to see what it does in a Claude Code session.</p>
   <div class="tabs" role="tablist" aria-label="Commands">
@@ -86,7 +115,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
 </section>
 
 <section class="block" id="how">
-  <p class="eyebrow"><b>02</b>How it works</p>
+  <p class="eyebrow"><b>03</b>How it works</p>
   <h2>One run, end to end.</h2>
   <p class="lead">Your agent stops losing the thread on long work: the queue is the memory, each task gets a clean context, and the checks run where they are cheap.</p>
   <div class="split split-how">
@@ -115,7 +144,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
 </section>
 
 <section class="block" id="install">
-  <p class="eyebrow"><b>03</b>Install</p>
+  <p class="eyebrow"><b>04</b>Install</p>
   <h2>Up and running in two steps.</h2>
   <p class="lead">The generated skills are committed in each project, so using them needs nothing installed. The CLI is only for creating and updating the copies.</p>
 
@@ -164,7 +193,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
 </section>
 
 <section class="block" id="use">
-  <p class="eyebrow"><b>04</b>Usage</p>
+  <p class="eyebrow"><b>05</b>Usage</p>
   <h2>Plan it. Queue it. Run it.</h2>
   <p class="lead">Inside the project, in Claude Code:</p>
   <dl class="cmds">
@@ -217,7 +246,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
 </section>
 
 <section class="block" id="config">
-  <p class="eyebrow"><b>05</b>Configuration</p>
+  <p class="eyebrow"><b>06</b>Configuration</p>
   <h2>Tuned in one closed file.</h2>
   <p class="lead">Everything a project can change is a key of <code>config.schema.json</code>. Unknown keys are an error: a project sets data - paths, commands, modes - never its own steps.</p>
   <div class="split">
@@ -278,7 +307,7 @@ Sensitive files: `server/auth/**`, `server/billing/**`.</code></pre>
 </section>
 
 <section class="block" id="sync">
-  <p class="eyebrow"><b>06</b>Many repos</p>
+  <p class="eyebrow"><b>07</b>Many repos</p>
   <h2>Change the kit, never a copy.</h2>
   <p class="lead">Found a better rule while working in one project? It goes into the kit - or, if it really belongs to that repo, into its addendum - and <code>sync</code> carries it everywhere.</p>
   <div class="flow flow-sync">
@@ -310,35 +339,6 @@ Sensitive files: `server/auth/**`, `server/billing/**`.</code></pre>
       <p><strong>older format?</strong><code>volante-kit migrate &lt;repo&gt;</code> is a dry run; <code>--write</code> moves queues to format 3 and backs up the originals.</p>
     </div>
   </div>
-</section>
-
-<section class="block" id="dashboard">
-  <p class="eyebrow"><b>07</b>Dashboard</p>
-  <h2>Watch it work.</h2>
-  <p class="lead">A local web dashboard over the queues of one repo - or of all your repos and machines: what is done and what is next, what waits for you, whether the work passed the gates, and a live log of what the agents do right now. Below is the real thing, running on sample data.</p>
-  <div class="views" role="tablist" aria-label="Dashboard views">
-    <button type="button" role="tab" class="on" aria-selected="true" data-view="#/">All projects</button>
-    <button type="button" role="tab" aria-selected="false" data-view="#/p/my-app/queue/auth">A queue</button>
-    <button type="button" role="tab" aria-selected="false" data-view="#/log/my-app/T02-02/auth">Live log + a task</button>
-    <button type="button" role="tab" aria-selected="false" data-view="#/waiting">Waiting for you</button>
-  </div>
-  <div class="dash" data-demo="{{ '/demo/' | relative_url }}">
-    <div class="dash-bar">
-      <span class="dash-url"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>localhost:4317</span>
-      <a class="dash-open" href="{{ '/demo/' | relative_url }}" target="_blank" rel="noopener">Open the full demo <span aria-hidden="true">↗</span></a>
-    </div>
-    <div class="dash-view">
-      <iframe title="The volante-kit dashboard, a live demo with sample data" tabindex="0" loading="lazy"></iframe>
-      <div class="dash-hint" aria-hidden="true">It is the real dashboard on sample data - click around: tasks, the log, the drawer.</div>
-    </div>
-  </div>
-  <div class="notes">
-    <p><strong>what waits for you</strong>Every <code>decision</code>, <code>check</code>, <code>action</code> and <code>session</code> across repos, with a Done button and a desktop notification when a new one appears.</p>
-    <p><strong>live log</strong>Claude Code sessions, <code>spec-run</code> subagents, the headless loop and gate runs - one stream. A task in it opens its steps beside the log.</p>
-    <p><strong>read-only by default</strong>It only reads the repo, except marking a user task done and removing a queue - each a git commit you can undo.</p>
-    <p><strong>many repos, many machines</strong>List them once in <code>~/.config/volante-kit/ui.json</code>. Reach it over SSH or Tailscale; other machines join as <code>remotes</code>.</p>
-  </div>
-  <p class="more"><a href="{{ site.links.github }}/blob/main/ui/README.md">The dashboard's README</a> covers SSH, Tailscale, other machines and running it as a service.</p>
 </section>
 
 <section class="block" id="cli">

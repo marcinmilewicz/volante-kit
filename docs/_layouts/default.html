@@ -20,11 +20,11 @@
     <a class="nav-brand" href="{{ '/' | relative_url }}">{% include logo.svg %}<span>volante-kit</span></a>
     {%- assign home = '/' | relative_url -%}
     <nav class="nav-seg" aria-label="Main">
+      <a href="{{ home }}#dashboard" data-spy="dashboard">Dashboard</a>
       <a href="{{ home }}#how" data-spy="how">How it works</a>
       <a href="{{ home }}#install" data-spy="install">Install</a>
       <a href="{{ home }}#use" data-spy="use">Usage</a>
       <a href="{{ home }}#config" data-spy="config">Config</a>
-      <a href="{{ home }}#dashboard" data-spy="dashboard">Dashboard</a>
       <a href="{{ '/ARCHITECTURE/' | relative_url }}"{% if page.layout == 'doc' %} class="on" aria-current="page"{% endif %}>Docs</a>
     </nav>
     <div class="nav-right">
