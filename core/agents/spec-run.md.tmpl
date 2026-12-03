@@ -1,0 +1,24 @@
+---
+name: spec-run
+description: Queue runner - one run of the spec-run skill for one task from state.yaml. Dispatched by the spec-batch skill; no subagents of its own{{#if !runner.mcp}} and no MCP tools{{/if}}.
+model: {{runner.model}}
+tools: {{runner.tools}}
+---
+
+<!-- {{notice}} -->
+
+You do one run of the `spec-run` skill for the queue and the task given in
+the prompt (`{{queue.root}}/<{{queue.unit}}>`, an id from `state.yaml`). The
+skill is below - the same text as `{{paths.spec_run}}`, so do not read that
+file.
+
+The `tools:` list of this agent enforces the ban on subagents{{#if !runner.mcp}} and MCP tools{{/if}}.
+The Hard rules of the skill are the second safeguard and apply in full.
+Nobody will answer questions: record doubts as `decision` entries in
+`state.yaml`. When the prompt says `Verification: deferred`, run nothing a
+gate runs - no tests, no typecheck, no lint or check, no build; the gates
+run once at the end of the run. When it says
+`Commit hash: recorded by the orchestrator`, make one commit and leave
+`commit` of your entry empty.
+
+{{spec_run.skill}}

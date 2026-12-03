@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "volante-kit: project configuration (.volante-kit/config.json)",
+  "description": "A closed list of settings. Projects do not add their own keys: a missing setting is a change in volante-kit, not in the project.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "queue",
+    "commit"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "type": "integer",
+      "enum": [
+        3
+      ],
+      "description": "Queue format version (docs/FORMAT.md). A format change means migrating the queues (volante-kit migrate), not editing a skill."
+    },
+    "rules_file": {
+      "type": "string",
+      "default": "AGENTS.md",
+      "description": "The repo rules file the skills refer to."
+    },
+    "language": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "content": {
+          "type": "string",
+          "default": "English",
+          "pattern": "^[^{}\\r\\n]{1,60}$",
+          "description": "Language of queue files and commit messages, as it reads in a sentence: English, Polish, Polish without diacritics. Skill instructions and format keywords are always English."
+        }
+      }
+    },
+    "queue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "example"
+      ],
+      "properties": {
+        "root": {
+          "type": "string",
+          "pattern": "^(?!.*\\.\\.)[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+          "description": "Directory of the queues, relative to the repo root, e.g. docs/specs or .scratch."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "queue",
+            "feature"
+          ],
+          "default": "queue",
+          "description": "What the skills call one queue in argument hints and placeholders."
+        },
+        "example": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "An example queue name for argument hints."
+        },
+        "committed": {
+          "type": "boolean",
+          "default": true,
+          "description": "true: state.md, checks.md and the specs go into the task commits. false: a local queue (e.g. in .gitignore), only code is committed."
+        },
+        "cross_deps": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether a dependency may point to a task in another queue as <queue>/<id>."
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "skills": {
+          "type": "string",
+          "default": ".claude/skills",
+          "pattern": "^(?!.*\\.\\.)[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+          "description": "Where the generated skills go. .claude/skills for Claude Code; .agents/skills (with a .claude/skills symlink) to share them with Codex."
+        },
+        "agents": {
+          "type": "string",
+          "default": ".claude/agents",
+          "pattern": "^(?!.*\\.\\.)[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+          "description": "Where the generated spec-run subagent goes."
+        }
+      }
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "current",
+            "per-queue"
+          ],
+          "default": "current",
+          "description": "current: work on the branch the user is on. per-queue: spec-batch switches to the branch <prefix><queue>."
+        },
+        "prefix": {
+          "type": "string",
+          "default": "spec/",
+          "pattern": "^[a-z0-9/_-]+$"
+        },
+        "base": {
+          "type": "string",
+          "default": "main",
+          "pattern": "^[A-Za-z0-9._/-]+$",
+          "description": "Base branch from which the spec-batch report counts commits in per-queue mode."
+        }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "example"
+      ],
+      "properties": {
+        "example": {
+          "type": "string",
+          "description": "Pattern for the first line of a task commit, e.g. feat(<area>): ... (<id>)."
+        },
+        "docs_scope": {
+          "type": "string",
+          "default": "docs(<area>)",
+          "description": "Prefix of commits that contain only queue files (spec-prep, the hash in state.md)."
+        },
+        "coauthor": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether a task commit ends with a Co-Authored-By line naming the subagent's model."
+        }
+      }
+    },
+    "verify": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "run",
+            "spec",
+            "task"
+          ],
+          "default": "run",
+          "description": "When the gates run. run: once at the end of a spec-batch run (or of the headless loop) - tasks write tests but run no gate. spec: also whenever the next task belongs to another spec. task: every task runs the gates itself before its commit."
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "run"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "description": "Short name used in reports, state.yaml and fix tasks: typecheck, lint, test, format, build, e2e."
+              },
+              "run": {
+                "type": "string",
+                "pattern": "^(?!.*\\{\\{)(?!.*\\}\\})[^\\r\\n]+$",
+                "description": "Shell command run from the repo root. <base> is replaced with the commit the unverified work starts at (e.g. nx affected --base=<base>)."
+              },
+              "fix": {
+                "type": "string",
+                "pattern": "^(?!.*\\{\\{)(?!.*\\}\\})[^\\r\\n]+$",
+                "description": "Optional autofix command (eslint --fix, prettier --write, ruff --fix); a fix task for this gate starts with it."
+              }
+            }
+          },
+          "default": [],
+          "description": "The checks of the repo (typecheck, lint, tests, ...), each with a name and a command. Run by gates.mjs at the verification point of the mode; a standalone spec-run runs them itself."
+        },
+        "final": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "run"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "description": "Short name used in reports, state.yaml and fix tasks: typecheck, lint, test, format, build, e2e."
+              },
+              "run": {
+                "type": "string",
+                "pattern": "^(?!.*\\{\\{)(?!.*\\}\\})[^\\r\\n]+$",
+                "description": "Shell command run from the repo root. <base> is replaced with the commit the unverified work starts at (e.g. nx affected --base=<base>)."
+              },
+              "fix": {
+                "type": "string",
+                "pattern": "^(?!.*\\{\\{)(?!.*\\}\\})[^\\r\\n]+$",
+                "description": "Optional autofix command (eslint --fix, prettier --write, ruff --fix); a fix task for this gate starts with it."
+              }
+            }
+          },
+          "default": [],
+          "description": "Heavier gates run once at the end of a spec-batch run, after the gates are green (pre-PR script, e2e, build)."
+        },
+        "parallel": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run the gates at the same time (each into its own log). Only for gates that do not write the same files."
+        },
+        "retry": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run a red gate once more before blaming a task: green the second time = flaky, reported, no fix task. Turn off for slow suites that are never flaky."
+        }
+      }
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "model": {
+          "type": "string",
+          "enum": [
+            "opus",
+            "sonnet",
+            "haiku",
+            "fable",
+            "inherit"
+          ],
+          "default": "opus",
+          "description": "Model of the spec-run subagent (the model: field of .claude/agents/spec-run.md)."
+        },
+        "extra_tools": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^mcp__[\\w.-]+__[\\w-]+$"
+          },
+          "description": "Individual MCP tools for the spec-run subagent. None by default: Bash, Read, Edit, Write, Grep, Glob."
+        }
+      }
+    },
+    "readonly_paths": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "description": "Repos and directories outside the repo that tasks only read; spec-batch checks that they did not change."
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "base": {
+          "type": "string",
+          "default": "origin/main",
+          "description": "Branch from which the code review scope is computed."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../config.schema.json",
+  "format": 3,
+  "rules_file": "CLAUDE.md",
+  "language": { "content": "Polish" },
+  "queue": { "root": "docs/specs", "example": "architecture" },
+  "branch": { "mode": "per-queue", "prefix": "spec/", "base": "main" },
+  "commit": { "example": "<Area>: <what> (<id>)", "docs_scope": "Spec <queue>", "coauthor": true },
+  "verify": {
+    "mode": "task",
+    "gates": [
+      { "name": "typecheck", "run": "npm run typecheck" },
+      { "name": "test", "run": "npm test" }
+    ]
+  },
+  "review": { "base": "main" }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../config.schema.json",
+  "format": 3,
+  "rules_file": "AGENTS.md",
+  "queue": { "root": ".scratch", "unit": "feature", "example": "e1-core", "committed": false, "cross_deps": true },
+  "commit": { "example": "feat(runner): ... (<feature>/<id>)", "docs_scope": "docs(repo)", "coauthor": true },
+  "verify": { "mode": "spec", "gates": [{ "name": "check", "run": "scripts/check.sh" }] },
+  "readonly_paths": ["../design-docs"]
+}

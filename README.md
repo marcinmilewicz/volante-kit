@@ -1,0 +1,282 @@
+# volante-kit
+
+Task-queue skills for coding agents, kept in one place and generated into every repo that uses them.
+
+- **`spec-prep`** turns a plan, a spec or a conversation into a queue: specs `NN-*.md` split into small tasks,
+  plus `state.yaml`, the state of the queue and the only memory between runs.
+- **`spec-batch`** works through a queue like a production line: every task goes to a fresh `spec-run` subagent
+  that writes code and tests, the main session accepts each result, and the gates (typecheck, lint, tests - what
+  the repo has) run **once at the end of the run**. A red gate becomes a `fix` task for the task that caused it.
+- **`spec-run`** does exactly one task in one context: load only that task, do it, record the state, commit,
+  stop. It also runs by hand or headless (`spec-run-loop.sh`, one `claude -p` per task, the gates at the end).
+
+The kit itself is a zero-dependency Node CLI. It renders the skills from `core/` with each repo's
+`.volante-kit/config.json`, writes them into the repo, and records their hashes, so a hand edit of a copy is
+caught. Works with Claude Code (`.claude/skills`, `.claude/agents`) and Codex (`.agents/skills`).
+
+```
+volante-kit/core/*.tmpl  +  <repo>/.volante-kit/config.json (+ addendum.md)
+                  |  volante-kit sync
+                  v
+<repo>/.claude/skills/spec-{prep,batch,run}/   generated, committed, never edited by hand
+<repo>/.claude/agents/spec-run.md
+<repo>/.volante-kit/kit.lock                    kit version + hashes of the copies
+```
+
+Requirements: Node 22 or newer, git, and Claude Code (or Codex), on Linux or macOS. Windows is not supported: the
+headless loop is a bash script and nothing is tested there (WSL is Linux and works).
+
+## 1. Install the CLI on your machine
+
+The generated skills are committed in each project, so using them needs nothing installed. You need the CLI
+only to create or update the copies (`init`, `sync`, `check`, `migrate`). It is on npm and has no dependencies:
+
+```sh
+npx volante-kit@0.6.1 init           # nothing to install: npx fetches it once and caches it
+npm install -g volante-kit           # or put `volante-kit` on your PATH
+volante-kit --version
+```
+
+Pin the version with `npx` (`volante-kit@0.6.1`) - every machine then generates the same copies, and `check` does not
+see a newer kit than the one in `kit.lock`. Update a global install with `npm install -g volante-kit@latest`.
+
+To change the kit itself, work from a clone: `cd ~/dev/volante-kit && npm link` puts the clone's `volante-kit` on
+your PATH (a symlink), and `git pull` updates it.
+
+## 2. Add the kit to a project
+
+```sh
+cd ~/dev/my-project
+volante-kit init      # writes .volante-kit/config.json (+ an empty addendum.md) with detected values
+$EDITOR .volante-kit/config.json
+volante-kit diff      # what sync would create or change - writes nothing
+volante-kit sync      # generates the skills and kit.lock
+git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.6.1"
+```
+
+`init` detects:
+
+- `paths.skills`: `.agents/skills` if it exists (shared with Codex - link it for Claude Code with
+  `ln -s ../.agents/skills .claude/skills`), otherwise `.claude/skills`,
+- `rules_file`: `AGENTS.md`, or `CLAUDE.md` when only that exists,
+- `verify.gates` for the repo's stack: Node (`typecheck`/`lint`/`test` scripts in the repo's package manager,
+  `tsc --noEmit`, `nx affected ... --base=<base>`), Python (mypy or pyright, ruff, pytest - through `uv run` or
+  `poetry run`), Rust (`cargo fmt --check`, clippy, `cargo test`), Go (gofmt, `go vet`, `go test`), or the
+  `lint`/`test`/`typecheck` targets of a Makefile.
+
+Check at least `queue.root` (where queues live, default `docs/specs`), `commit.example` (how a task commit
+starts) and `verify.gates`. If the repo already has its own `spec-*` skills, `sync` stops; move anything worth
+keeping into the kit or the addendum, then `volante-kit sync --adopt` replaces them.
+
+Optional, recommended: run `volante-kit check` in the project's pre-commit hook. It fails when someone edited
+a generated copy, or changed `.volante-kit/` without running `sync`.
+
+## 3. Use the skills
+
+In Claude Code, inside the project:
+
+| Command | What happens |
+| --- | --- |
+| `/spec-prep auth docs/plan-auth.md` | creates the queue `docs/specs/auth/` from the document: specs and `state.yaml` |
+| `/spec-prep auth "add rate limiting to login"` | adds one task to an existing queue |
+| `/spec-batch auth 8` | runs up to 8 tasks through subagents, accepts each one, runs the gates once, repairs red ones, ends with a report |
+| `/spec-batch` | lists the queues with their ready and waiting tasks, and asks which to run |
+| `/spec-run auth` or `/spec-run auth T01-03` | one task in the current session |
+| `bash .claude/skills/spec-run/spec-run-loop.sh auth 5` | headless: one `claude -p` per task, then the gates and the repair rounds |
+
+A queue directory looks like this (format: `docs/FORMAT.md`):
+
+```
+docs/specs/auth/
+  01-login.md     spec: goal, map, shared rules, decisions, tasks (### T01-01 ...)
+  state.yaml      every task (id, title, kind, spec, depends_on, status, commit, note) + the last gate run
+```
+
+```yaml
+format: 3
+verification: { ... }          # written by gates.mjs: green or red at <commit>
+tasks:
+  - id: T01-01
+    title: Login form
+    spec: 01-login.md
+    depends_on: []
+    status: done
+    commit: abc123456
+  - id: T01-01a
+    kind: check
+    title: The form on a phone
+    status: waiting
+    done_when:
+      - "On an iPhone: the form fits the screen and the keyboard does not cover the button."
+```
+
+Your part of the loop:
+
+- **`waiting` tasks** are for you: `decision` (pick an option), `action` (do something outside the repo),
+  `session` (work live with an agent), `check` (look at something on a device or in production). Write the
+  outcome into `note` and set `status: done`, or run `/spec-prep <queue>` when it creates work. Tasks that depend
+  on it start moving again. `node .claude/skills/spec-prep/queue.mjs status docs/specs/*/` shows what waits.
+- **Verification** happens once per run: `spec-batch` reports green, or the red gates and the fix tasks it is
+  working through. A gate that was already red before the run is reported and left to you.
+- **Code review**: `spec-batch` ends with a triage verdict (`review` or `skip`); ask for the review when you
+  want it.
+- The headless loop cannot ask for permissions: allow the Bash commands a run needs (git, node, your
+  verification commands) in the project's `.claude/settings.json`.
+
+## 4. Configure a project
+
+Everything a project can change is in `.volante-kit/config.json`; the full list with defaults is
+`config.schema.json`, and `examples/` has complete setups. Unknown keys are an error - a project cannot add
+its own settings or steps.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `format` | (required) `2` | queue format version |
+| `queue.root` | (required) | directory of the queues, e.g. `docs/specs`, `.scratch` |
+| `queue.example` | (required) | an example queue name for argument hints |
+| `queue.unit` | `queue` | what the skills call one queue: `queue` or `feature` |
+| `queue.committed` | `true` | `false`: the queue is local (e.g. git-ignored) and only code is committed |
+| `queue.cross_deps` | `false` | allow dependencies on other queues as `<queue>/<id>` |
+| `commit.example` | (required) | pattern for the first line of a task commit |
+| `commit.docs_scope` | `docs(<area>)` | prefix of commits with queue files only |
+| `commit.coauthor` | `false` | end task commits with `Co-Authored-By: <model>` |
+| `language.content` | `English` | language of queue files and commit messages, e.g. `Polish` |
+| `rules_file` | `AGENTS.md` | the repo rules the skills refer to |
+| `paths.skills` / `paths.agents` | `.claude/skills` / `.claude/agents` | where the copies go |
+| `branch.mode` | `current` | `per-queue`: `spec-batch` switches to `<branch.prefix><queue>` |
+| `verify.mode` | `run` | `run`: tasks write tests, the gates run once at the end of the run; `spec`: also at every spec boundary; `task`: every task runs the gates |
+| `verify.gates` | `[]` | `[{ "name": "test", "run": "pnpm test", "fix": "..." }]` - the repo's checks; `<base>` in `run` = the commit the unverified work starts at |
+| `verify.final` | `[]` | heavier gates once at the end, after the gates are green (pre-PR, e2e, build) |
+| `verify.parallel` | `false` | run the gates at the same time |
+| `verify.retry` | `true` | run a red gate once more; green the second time = flaky, reported, no fix task |
+| `runner.model` | `opus` | model of the `spec-run` subagent (`opus`, `sonnet`, `haiku`, `fable`, `inherit`) |
+| `runner.extra_tools` | `[]` | MCP tools the subagent may use (`mcp__server__tool`) |
+| `readonly_paths` | `[]` | directories outside the repo that tasks may read but never change |
+| `review.base` | `origin/main` | base for the code review scope |
+
+Repo-specific rules that no setting covers go into `.volante-kit/addendum.md`. It may contain only these
+sections, at most 60 lines each, and their text is appended at a fixed place in the core:
+
+```markdown
+# my-project - volante-kit addendum
+
+## Hard rules
+- No `npm run deploy`, no writes to the production database.
+
+## Verification
+- SQL changes: also `npm run test:db` for the changed migration at the gate run.
+
+## Acceptance
+- The task commit contains no `.env` or `out/`.
+
+## Review
+Sensitive files: `server/auth/**`, `server/billing/**`.
+```
+
+## 5. Keep many repos in sync
+
+- **Change the kit, never a copy.** Edit `core/`, run `npm test`, preview on real repos with
+  `volante-kit diff <repo>`, bump the version and `docs/CHANGELOG.md`. Then, in every project:
+
+  ```sh
+  for repo in ~/dev/project-a ~/dev/project-b; do volante-kit sync "$repo"; done
+  ```
+
+  then review `git status` in each one and commit it as `chore(volante-kit): X.Y.Z`.
+- **Found a better rule while working in a project?** Put it into the kit (or, if it really is specific to that
+  repo, into its addendum), then `sync`. A hand edit of a generated file is caught by `check` and blocks `sync`.
+- **Another machine** needs only `git pull` of the project to use the skills; install the CLI there only if
+  you also run `sync`/`check` from it.
+- **No global config, on purpose.** The copies must be reproducible from what is committed in the repo, or
+  `check` would fail on the next machine. A setting every repo needs becomes a default (or a rule) in the kit.
+
+## 6. Upgrade from an older format (kit 0.1-0.3)
+
+0.4.0 moved the queue to `state.yaml` (format 3): `state.md` rows become task entries, `Decision:`/`User:`/
+`Session:` prefixes become kinds, the open items of `checks.md` become `check` tasks, and `verify` commands become
+named gates. A format 1 repo (kit 0.1-0.2, Polish keywords) goes through both steps at once. Titles and notes are
+not translated.
+
+```sh
+volante-kit migrate ~/dev/my-project           # dry run: every file it would change
+volante-kit migrate ~/dev/my-project --write   # originals go to .volante-kit/migrate-backup-<time>/
+volante-kit lint ~/dev/my-project
+volante-kit sync ~/dev/my-project              # regenerate the skills, then review and commit
+```
+
+The migrated config keeps the verification you had (`verify.mode` `spec` or `task`); set `"mode": "run"` to run
+the gates once per `spec-batch` run. A table row with the wrong number of cells stops that queue - fix it and run
+`migrate` again. Any other tool that reads queues (an importer, a dashboard) has to understand format 3 before you
+migrate the repos it reads. The full mapping is in `docs/FORMAT.md`.
+
+## 7. Watch it: the dashboard
+
+`volante-kit-ui` is a separate package (`ui/` here): a local web dashboard of the queues of one repo or of all your
+repos. It shows what is done and what is next, what waits for you (with a ready command to close it), whether the
+work passed the gates, commits and run logs, and a **live log** of what the agents do right now (Claude Code sessions,
+`spec-run` subagents, the headless loop, gate runs). It only reads the repo, except that you can mark a user task
+done (a commit of `state.yaml`) and remove a queue - a git commit you can undo. Details: `ui/README.md`.
+
+```sh
+cd ~/dev/my-project && npx volante-kit-ui --open      # or: npm install -g volante-kit-ui, then volante-kit-ui --open
+```
+
+From a clone of the kit: `cd ~/dev/volante-kit/ui && npm install && npm run build && npm link`.
+
+## Commands
+
+```
+volante-kit init    [repo]                           create .volante-kit/ with detected values
+volante-kit diff    [repo] [--config <file>] [--full]  what sync would change (writes nothing)
+volante-kit sync    [repo] [--adopt]                 generate the skills, write kit.lock
+volante-kit check   [repo] [--strict]                config valid, copies untouched and up to date
+volante-kit lint    [repo] [--config <file>]         validate every queue of the repo
+volante-kit migrate [repo] [--write]                 queues and config of format 1 or 2 -> 3 (dry run without --write)
+volante-kit migrate --config <file> [--write]        migrate only a config file and its addendum
+volante-kit render  <config.json> <dir>              render the files into a directory (preview)
+```
+
+`repo` defaults to the current directory. `--config` lets you try a config that is not in the repo yet.
+
+## Develop the kit
+
+```sh
+npm test                                              # node --test, no dependencies
+node bin/volante-kit.mjs render examples/monorepo-batch/config.json /tmp/preview
+```
+
+Rules for changes are in `AGENTS.md`; the design is in `docs/ARCHITECTURE.md`; every change goes into
+`docs/CHANGELOG.md`.
+
+### The website
+
+`docs/` is also a Jekyll site for GitHub Pages (Settings > Pages: deploy from a branch, `main`, `/docs`): the landing
+page `docs/index.html` and the documents of `docs/` as pages. `npm run docs` serves it at
+`http://localhost:4000/volante-kit/` with the GitHub Pages gems in Docker (no Ruby needed); `npm run docs:build`
+writes `docs/_site` once. A release bumps `kit_version` in `docs/_config.yml` with `package.json` (a test checks it).
+
+The site's dashboard section is the real dashboard on sample data, built into `docs/demo/`. After a change to `ui/`,
+refresh it with `cd ui && npm run demo`: it makes three sample repos in a temp directory, records what the server
+sends for them (`ui/demo/fixture.json`) and builds the app in its demo mode (`src/demo.ts`, absent from the normal
+build). `npm run demo:build` rebuilds from the recorded fixture only.
+
+### Publish to npm
+
+The kit first - the dashboard depends on the kit of the same version:
+
+```sh
+npm publish                       # in the root: runs npm test first; the files are those of "files" in package.json
+cd ui && npm run package          # typecheck, tests, the publishable package in ui/pkg/, then the smoke test
+npm publish ./pkg                 # the ./ matters: `pkg` alone is a package name, `ui/pkg` a GitHub repo
+```
+
+The smoke test (`npm run smoke` in `ui/`, also the last step of `npm run package`) installs both packages from their
+tarballs into an empty directory, as a user gets them, and runs `init`, `sync`, `check` and `lint` on a new repo with a
+queue, then the dashboard: its app, the queue read through the kit, and closing a user task. It runs in a temporary
+directory with its own `HOME`; `--keep` leaves the directory for a look. Run the kit's `npm test` and `npm run package`
+on the lowest Node of `engines` (22) before a release too.
+A version on npm cannot be published again: bump it (and `docs/CHANGELOG.md`) for every release.
+
+## License
+
+MIT - see `LICENSE`.

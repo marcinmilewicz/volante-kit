@@ -1,0 +1,13 @@
+---
+layout: default
+---
+<article class="doc">
+  <p class="eyebrow doc-eyebrow">docs/{{ page.path }}</p>
+  {%- if page.title %}
+  <h1>{{ page.title }}</h1>
+  {%- endif %}
+  <div class="doc-body">
+    {{ content }}
+  </div>
+  <p class="doc-source"><a href="{{ site.links.github }}/blob/main/docs/{{ page.path }}">docs/{{ page.path }} on GitHub</a></p>
+</article>

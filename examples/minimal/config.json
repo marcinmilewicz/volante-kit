@@ -1,0 +1,6 @@
+{
+  "$schema": "../../config.schema.json",
+  "format": 3,
+  "queue": { "root": "docs/specs", "example": "first-feature" },
+  "commit": { "example": "feat(<area>): ... (<id>)" }
+}

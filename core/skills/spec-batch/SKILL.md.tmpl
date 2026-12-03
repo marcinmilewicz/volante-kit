@@ -1,0 +1,333 @@
+---
+name: spec-batch
+description: Orchestrator for a task-format queue - each next task from state.yaml is done by a fresh spec-run subagent, the main session accepts every result, and the gates run once per run with red gates turned into fix tasks.
+argument-hint: '<{{queue.unit}} | {{queue.unit}} {{queue.unit}} ... | all> [task limit], e.g. {{queue.example}} 8'
+disable-model-invocation: true
+---
+
+<!-- {{notice}} -->
+
+# spec-batch - a queue through subagents
+
+The user invoking this skill IS an explicit request for subagents and their
+commits (no pushing). The consent covers only the subagents described here.
+
+Division of roles: **the subagent does the work, you accept it**. Every task
+gets its own fresh subagent that runs the `spec-run` skill
+(`{{paths.spec_run}}`). You pick the task, check the result and decide
+whether to go on. You do not write or fix task code yourself - your context
+has to last for the whole queue.
+
+The source of truth about a result is the commit (with its message), the
+diff and `state.yaml`. The subagent's report only says where to look.
+
+{{#if verify.deferred}}
+**Verification is batched.** The subagents write code and tests but run no
+gate. The gates - typecheck, lint, tests, whatever `{{paths.gates_config}}`
+lists - run ONCE, at the end of the {{#if verify.spec_mode}}spec and of the {{/if}}run (step 5), on
+the whole tree. A red gate does not stop the line: the gate runner finds the
+task whose commit changed the files the output names (the way a merge queue
+finds the culprit of a red batch), records `red` in `state.yaml` and adds a
+`fix` task right after that task, and the loop takes it like any other task.
+Per-task verification spent 43% of the loop time in a measured run; batched,
+a task took 10 minutes instead of 15, with one red fix per 30 tasks.
+{{else}}
+**Verification per task** (`verify.mode: task`): every subagent runs the
+gates itself before its commit{{#if verify.final_lines}}; the final gates run once at the end{{/if}}.
+{{/if}}
+
+## Arguments
+
+- queue names from `{{queue.root}}/` in the given order; `all` = every
+  directory with a `state.yaml`, in name order. You work on the first one,
+  and when it has no ready task, you move to the next; you do not return to
+  an earlier one in this invocation,
+- a number (last argument): the task limit for the WHOLE invocation; without
+  it, until the given queues are exhausted. Fix tasks from the gate run do
+  not count toward it.
+
+Without arguments: run `node {{paths.queue}} status {{queue.root}}/*/` (one line
+per queue: ready tasks, tasks waiting for the user, verification), show it
+and ask the user which queue to run. You dispatch nothing.
+
+Every acceptance uses up main-session context. For long queues use a limit;
+after the report the user runs `/clear` and invokes the skill again - the
+state is in files, so the loop finds the first task (and any unverified
+work) by itself.
+
+## Before the loop
+
+1. `node {{paths.queue}} lint <queue directories>{{lint_flags}}` exits with code 0.
+   A wrong status, dependency or missing definition would stop the loop
+   silently or hand out the wrong task. On errors: dispatch nothing, show
+   them to the user.
+{{#if queue.committed}}
+2. `git status --short -- {{queue.root}}/<{{queue.unit}}>/` is empty for every
+   given queue. `state.yaml` and the task's spec go into every task commit
+   in full, so an uncommitted change by the user would end up in someone
+   else's commit. If something is changed: dispatch nothing, show the diff
+   and ask whether the user commits it or you should, in a separate commit
+   `{{commit.docs_scope}}: ...`. Except when `node {{paths.queue}} changes <queue directory>`
+   prints `hashes`: an earlier run recorded commit hashes and stopped before
+   committing them - commit `state.yaml` yourself
+   (`git commit -m "{{commit.docs_scope}}: commit hashes in state.yaml" -- <path>`) and go on.
+{{else}}
+2. The queue files are outside git, so a second session on the same queue
+   is invisible to `git status`. Keep a copy of `state.yaml` (in the session
+   scratch space); when it changes between your reads without a subagent,
+   the gate runner or your own `set` being involved, stop and ask.
+{{/if}}
+{{#if branch.per_queue}}
+3. **Branch.** You do not work on the default branch: switch to
+   `{{branch.prefix}}<{{queue.unit}}>` (`git switch`, or `git switch -c` when it
+   does not exist). Other people's uncommitted changes move with you and stay
+   untouched. Merging and pushing belong to the user.
+{{else}}
+3. **Branch.** You work on the branch the user started you on; you do not
+   create or switch branches.
+{{/if}}
+4. Record `git rev-parse HEAD` as the **run start**.
+{{#if readonly_paths}}
+5. Record `git -C <path> status --short` for the read-only paths:
+{{#each readonly_paths}}
+   - `{{.}}`
+{{/each}}
+{{/if}}
+
+## Loop
+
+Repeat until a stop condition fires. Tasks go STRICTLY one after another:
+one subagent at a time, because they all work in one working tree.
+
+1. **Pick.** `node {{paths.queue}} next <queue directory>{{lint_flags}}` prints the next
+   task of the current queue (`<id> <kind> <spec>`): the first `todo` entry
+   of kind `task` or `fix` whose `depends_on` are all `done`. Derived tasks
+   and fix tasks added earlier are ordinary entries.
+   Nothing printed = the queue is exhausted: one line for the user (from
+   `node {{paths.queue}} status <queue directory>`: what waits and on what) and
+   you take the next queue in the list.
+{{#if verify.spec_mode}}
+   When the picked task belongs to another spec than the last task you
+   accepted in this run, go to step 5 first.
+{{/if}}
+   Record `git rev-parse HEAD` as the starting point of the task.
+
+2. **Dispatch.** Start one subagent of type `spec-run` (`{{paths.agent}}`:
+   model `{{runner.model}}`, tools {{runner.tools}}, no subagents of its own),
+   in the foreground. When that type is not on the list (the agent was added
+   during the session): type `general-purpose`, model `{{runner.model}}`, and
+   in the prompt the sentence "You do not use subagents{{#if !runner.mcp}} or MCP tools{{/if}};
+   the Hard rules of the skill apply in full". The prompt contains only this:
+   - do one run for the queue `{{queue.root}}/<{{queue.unit}}>`, task `<id>` (the
+     `spec-run` agent has the skill in its instructions; a `general-purpose`
+     one first reads `{{paths.spec_run}}`),
+   - nobody will answer questions; decisions go to `state.yaml` as user
+     tasks,
+   - `Commit hash: recorded by the orchestrator` - one commit, `commit` of
+     the entry stays empty (you record it in step 4),
+{{#if verify.deferred}}
+   - for a task of kind `task`: `Verification: deferred` - write the tests
+     from `Done when` and run nothing a gate runs: no tests, no typecheck,
+     no lint or check, no build (step 5 of `spec-run`). A `fix` task gets
+     no such line: it runs its own gates,
+{{/if}}
+{{#if commit.coauthor}}
+   - `model: <full model name of the subagent in this session>` - for the
+     `Co-Authored-By` line of the commit,
+{{/if}}
+   - the final report is the four lines with fixed labels from step 7 of
+     `spec-run` (`Queue:`, `Commit:`, `Status:`, `Derived:`), nothing more.
+
+   Do not copy the task text into the prompt - the subagent reads it from
+   the queue.
+
+3. **Accept.** Check in order:
+   1. the task's entry in `state.yaml` has a new status and note, or stayed
+      `todo` with a new user task in `depends_on`,
+{{#if queue.committed}}
+   2. the commits since the starting point (`git log --oneline <start>..HEAD`)
+      match the outcome:
+      - `done`: exactly one - the task commit, whose `git show --stat` holds
+        only files in the task scope plus `state.yaml` and the task's spec;
+        the entry has no `commit` yet (you record it in step 4),
+      - `blocked`, or `todo` behind a new user task: exactly one commit with
+        queue files only, and the entry has no `commit`,
+      - `uncommitted`: none (it is a stop condition anyway),
+{{else}}
+   2. the commits since the starting point (`git log --oneline <start>..HEAD`)
+      match the outcome:
+      - `done`: exactly one, whose `git show --stat` holds only files in the
+        task scope (no file from `{{queue.root}}/`); the entry has no
+        `commit` yet (you record it in step 4),
+      - `blocked`, `uncommitted`, or `todo` behind a new user task: none,
+        and the entry has no `commit`,
+{{/if}}
+   3. every `Done when` item of the task is covered: in the diff, in the
+      commit message, by a derived task or by a user task,
+   4. every new entry derives from this task (id `<id><letter>`): a derived
+      `task` is defined inline (`scope`, `done_when`), a `decision` has
+      options and a recommendation in its note, an `action` or `session`
+      describes what to do, a `check` lists what, where and what to expect
+      in `done_when` - and none of them is an improvement idea outside the
+      scope,
+   5. `git status --short` shows no uncommitted changes in the files of the
+      task commit and no new files in the directories that commit touched.
+      New files elsewhere are a second session's work,
+   6. the commit and its message contain no secrets, and
+      `node {{paths.queue}} lint <directory>{{lint_flags}}` exits with code 0{{#if readonly_paths}}, and
+      the read-only paths have no changes that were not there before the loop{{/if}},
+{{#if verify.deferred}}
+   7. a `task` commit says `Verification: deferred to the gate run` and ran
+      no gate; a `fix` commit names its gates as green and deletes, skips or
+      weakens no test, assertion, type or lint rule.
+{{/if}}
+{{#if addendum.acceptance}}
+
+   Acceptance items of this repo (`.volante-kit/addendum.md`):
+
+{{addendum.acceptance}}
+
+{{/if}}
+   A file outside the scope is fine only when a `Done when` item required it
+   and the commit message says which one.
+
+   Save context: start with `git show --stat`, the commit message, the task
+   definition and the new entries of `state.yaml`. Read the diff in slices,
+   per `Done when` item, not as a whole.
+{{#if verify.deferred}}
+   Items like "tests pass" are covered by the tests in the diff; whether
+   they pass is the gate run's job (step 5), not acceptance.
+{{/if}}
+
+   Done when every item has a yes or no answer.
+
+4. **Decide.**
+   - Everything yes: for `done`, record the hash of the task commit -
+     `node {{paths.queue}} set <queue directory> <id> commit=<its first 9 characters>`{{#if queue.committed}}
+     (the change stays uncommitted: the next task commit, the gate run or the
+     end of the run carries it){{/if}}. Then one line for the user (`<id>`: what was
+     done, hash, how many derived tasks, whether there is a `check` for the
+     user) and the next task.
+   - Status `blocked`: one line with the reason and the next task; the loop
+     skips the tasks that depend on the blocked one by itself.
+   - A new user task whose id is in the `depends_on` of some `todo`: ask
+     the user right away (the question, the options and recommendation from
+     the note, the ids of the blocked tasks). Resolving it now is the
+     "Decision to task" branch of the `spec-prep` skill; no answer or "later"
+     means the next task, and the decision stays in the final report.
+   - A criterion not covered, a file outside the scope, a derived task
+     without a definition, or a thing in the wrong place: send THE SAME
+     subagent one fix request naming the concrete gap (a separate commit).
+     After it, accept again - the fix commit is the one extra commit since
+     the starting point, and the hash you record stays the task commit's; a
+     second failed attempt is a stop.
+
+{{#if verify.deferred}}
+5. **Verify the run.** When the loop is about to stop (any stop reason
+   except `uncommitted` and someone else's changes){{#if verify.spec_mode}}, or the next task
+   belongs to another spec{{/if}}, and `node {{paths.queue}} pending <queue directories>`
+   exits with code 0 (committed work that no gate run has verified - also
+   from an earlier, interrupted run), run in the background and wait for the
+   notification:
+
+   `node {{paths.gates}} <queue directories> --record --base <run start>{{#if verify.final_lines}} --final{{/if}}`
+
+   It runs every gate once from the repo root (`<base>` in a command becomes
+   the commit where the unverified work starts){{#if verify.parallel}}, all at the same time{{/if}}{{#if verify.retry}}, a red
+   gate once more (green the second time = flaky: a `WARN` line, no fix task){{/if}},
+   writes `verification` into each `state.yaml`{{#if queue.committed}} and commits it{{/if}}, and prints
+   one line per gate:
+{{#each verify.gate_lines}}
+   - {{.}}
+{{/each}}
+{{#if verify.final_lines}}
+   and, once those are green, the final gates:
+{{#each verify.final_lines}}
+   - {{.}}
+{{/each}}
+{{/if}}
+{{#if !verify.gate_lines}}
+   No gates are configured (`verify.gates`): instead, run the tests written
+   or changed in the tasks of the run, and report them.
+{{/if}}
+{{#if addendum.verification}}
+
+{{addendum.verification}}
+
+{{/if}}
+   - **Green** (exit code 0): one line for the user; the run is verified.
+   - **Red** (exit code 1): the runner printed the suspects and the end of
+     the output, and added `fix` tasks right after the suspects (without the
+     output - a fix task reruns its gates to see the error, so nothing a test
+     printed lands in `state.yaml`). Go back to the loop, but pick with
+     `node {{paths.queue}} next <queue directory> --kind fix` until it prints nothing:
+     only fix tasks run now, each checking only its own gates. Then come
+     back here. At most two repair rounds per invocation; red after them =
+     stop, with the red gates and the open fix tasks in the report.
+   - **A `WARN` line** about uncommitted changes of tracked files (the
+     gates checked the working tree, not the commits alone) or about a flaky
+     gate: say so in the report next to the result.
+   - **Red without a suspect** ("the gate was red before it"): no fix task
+     is added. Show the user the excerpt and ask; it stays in the report.
+   - **Exit code 3**: the result could not be recorded (an uncommitted
+     `state.yaml`, or a rejected commit) - stop and show the message.
+
+   Done when the gates are green, or the stop reason is in the report.
+{{/if}}
+{{#if verify.task_mode}}
+{{#if verify.final_lines}}
+5. **Final gates.** Before the report, once per invocation:
+   `node {{paths.gates}} <queue directories> --only {{verify.final_names}}`. A red
+   final gate goes into the report with its output excerpt.
+{{/if}}
+{{/if}}
+
+## Stop
+
+Stop the loop and give the report when:
+
+- none of the given queues has a ready task,
+- the task limit from the argument is reached,
+- a task has status `uncommitted` (the pre-commit hook rejected the commit),
+- a fix request did not close the task,
+- the queue validator or a check from "Before the loop" fails before a
+  dispatch,
+- a subagent changed or committed someone else's files. Revert nothing then:
+  describe what and in which commit, and leave the decision to the user.
+{{#if verify.deferred}}
+
+A stop is not the end of the run until step 5 has run (except after
+`uncommitted` or someone else's changes): unverified work is never handed to
+the user as finished.
+{{/if}}
+
+## Final report
+
+{{#if queue.committed}}
+First the hashes: when `node {{paths.queue}} changes <queue directory>` prints
+`hashes` for a queue (the hash of its last task, when no gate run committed
+it), commit them:
+`git commit -m "{{commit.docs_scope}}: commit hashes in state.yaml" -- <paths of those state.yaml files>`.
+
+{{/if}}
+A table of the tasks from this invocation: id, kind, status, commit, one line
+of description. Below it:
+
+{{#if verify.deferred}}
+- **verification**: green at `<hash>`, or red - the red gates, the fix tasks
+  still open, and whether a gate was red before the run,
+{{/if}}
+- open user tasks, by kind, with a one-line recommendation - the user must
+  close these for the queue to move on: `decision`, `action`, `session`,
+  and `check` (what to look at),
+- new `todo` tasks (derived work) that the loop will take by itself,
+{{#if branch.per_queue}}
+- the branch and the number of commits since `{{branch.base}}`
+  (`git log --oneline {{branch.base}}..HEAD | wc -l`),
+{{/if}}
+- the stop reason.
+
+Acceptance checks conformance with the spec, the gates check the code.
+Whether the queue deserves a code review is decided by the triage in
+`{{paths.review}}`: run it and put the verdict with its justification in the
+report. Run the review itself only when the user asks for it.

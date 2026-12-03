@@ -1,0 +1,376 @@
+---
+layout: default
+description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plans become queues of small tasks, every task runs in a fresh subagent, the gates run once per run. One core, generated into every repo."
+---
+{%- assign v = site.kit_version -%}
+
+<section class="hero">
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="hero-mark" aria-hidden="true">{% include logo.svg %}</div>
+  <h1>volante-kit</h1>
+  <p class="hero-lead"><span class="typed" data-text="{{ site.tagline }}">{{ site.tagline }}</span><span class="block-cursor" aria-hidden="true"></span></p>
+  <p class="hero-sub">Task-queue skills for coding agents. A plan becomes a queue of small tasks, every task runs in a fresh subagent, and the gates run once at the end. One core, generated into every repo you work in.</p>
+  <div class="hero-cta">
+    <button class="install-cmd" type="button" data-copy="npx volante-kit@{{ v }} init" aria-label="Copy the install command">
+      <span class="dollar">$</span><code>npx volante-kit@{{ v }} init</code>
+      <svg class="icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+      <svg class="icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7"/></svg>
+    </button>
+    <div class="hero-buttons">
+      <a class="btn btn-primary" href="#install">Get started</a>
+      <a class="btn btn-ghost" href="{{ site.links.github }}">View on GitHub <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <p class="note">Node 22+ · Claude Code &amp; Codex · zero dependencies · MIT</p>
+  <a class="scroll-hint" href="#preview" aria-label="Scroll to the examples">scroll<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></a>
+</section>
+
+<section class="block block-first" id="preview">
+  <p class="eyebrow"><b>01</b>In action</p>
+  <h2>Every skill, one command.</h2>
+  <p class="lead">Pick a command to see what it does in a Claude Code session.</p>
+  <div class="tabs" role="tablist" aria-label="Commands">
+    <button type="button" role="tab" data-tab="spec-prep" aria-selected="false">/spec-prep</button>
+    <button type="button" role="tab" data-tab="spec-batch" aria-selected="true" class="on">/spec-batch</button>
+    <button type="button" role="tab" data-tab="spec-run" aria-selected="false">/spec-run</button>
+    <button type="button" role="tab" data-tab="headless" aria-selected="false">headless loop</button>
+  </div>
+  <div class="term" data-play>
+    <div class="term-bar">
+      <span class="term-icon" aria-hidden="true">{% include logo.svg %}</span><span class="term-title">~/dev/my-app — claude</span>
+      <span class="term-state"><i class="dot running"></i><span class="term-state-text">spec-batch · 4/8</span></span>
+    </div>
+    <pre class="term-out" data-pane="spec-prep" data-state="spec-prep · 3 specs" hidden><span class="l"><span class="c-prompt">&gt;</span> /spec-prep auth docs/plan-auth.md</span>
+<span class="l"><span class="c-muted">reading docs/plan-auth.md · 3 specs</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-ok">✓</span> 01-login.md   4 tasks</span>
+<span class="l"><span class="c-ok">✓</span> 02-reset.md   3 tasks</span>
+<span class="l"><span class="c-ok">✓</span> 03-audit.md   2 tasks</span>
+<span class="l"><span class="c-wait">◆</span> T01-01a check: the form on a phone   <span class="c-wait">waiting for you</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-sec">state.yaml</span> 10 tasks · next: T01-01</span>
+<span class="l"><span class="c-prompt">&gt;</span> <span class="cur"></span></span></pre>
+    <pre class="term-out" data-pane="spec-batch" data-state="spec-batch · 4/8"><span class="l"><span class="c-prompt">&gt;</span> /spec-batch auth 8</span>
+<span class="l c-muted">queue auth · 6 ready · 1 waiting for you · gates: typecheck, lint, test</span>
+<span class="l"> </span>
+<span class="l"><span class="c-ok">✓</span> T01-01  Login form              <span class="c-muted">spec-run → accepted</span>  <span class="c-num">a3f91c2</span></span>
+<span class="l"><span class="c-ok">✓</span> T01-02  Session cookie          <span class="c-muted">spec-run → accepted</span>  <span class="c-num">7be0d14</span></span>
+<span class="l"><span class="c-ok">✓</span> T01-03  Rate limiting on login  <span class="c-muted">spec-run → accepted</span>  <span class="c-num">c0a55e8</span></span>
+<span class="l"><span class="c-ok">✓</span> T02-01  Password reset mail     <span class="c-muted">spec-run → accepted</span>  <span class="c-num">19dd7f0</span></span>
+<span class="l"><span class="c-wait">◆</span> T01-01a The form on a phone     <span class="c-wait">waiting · check</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-sec">gates</span>  typecheck <span class="c-ok">✓</span>  lint <span class="c-ok">✓</span>  test <span class="c-err">✗ 1 failed</span> <span class="c-muted">← T02-01</span></span>
+<span class="l"><span class="c-ok">✓</span> T02-01f fix: reset mail test    <span class="c-muted">spec-run → accepted</span>  <span class="c-num">e41b2a9</span></span>
+<span class="l"><span class="c-sec">gates</span>  typecheck <span class="c-ok">✓</span>  lint <span class="c-ok">✓</span>  test <span class="c-ok">✓</span>  <span class="c-ok">green at e41b2a9</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-sec">report</span> 5 done · 1 fix · 1 waiting for you · review: <span class="c-accent">skip</span></span>
+<span class="l"><span class="c-prompt">&gt;</span> <span class="cur"></span></span></pre>
+    <pre class="term-out" data-pane="spec-run" data-state="spec-run · T01-03" hidden><span class="l"><span class="c-prompt">&gt;</span> /spec-run auth T01-03</span>
+<span class="l"><span class="c-muted">T01-03 Rate limiting on login · spec 01-login.md</span></span>
+<span class="l"><span class="c-muted">read: src/auth/login.ts, src/auth/limits.ts</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-ok">✓</span> tests written · 4 passing</span>
+<span class="l"><span class="c-ok">✓</span> state.yaml  T01-03 → done</span>
+<span class="l"><span class="c-ok">✓</span> commit <span class="c-num">c0a55e8</span>  feat(auth): rate limiting on login (T01-03)</span>
+<span class="l"><span class="c-prompt">&gt;</span> <span class="cur"></span></span></pre>
+    <pre class="term-out" data-pane="headless" data-state="loop · 3/3" hidden><span class="l"><span class="c-prompt">$</span> bash .claude/skills/spec-run/spec-run-loop.sh auth 3</span>
+<span class="l"> </span>
+<span class="l"><span class="c-muted">[1/3]</span> T02-02  claude -p …  <span class="c-ok">done</span> <span class="c-num">4a1c9e0</span></span>
+<span class="l"><span class="c-muted">[2/3]</span> T02-03  claude -p …  <span class="c-ok">done</span> <span class="c-num">88b2f13</span></span>
+<span class="l"><span class="c-muted">[3/3]</span> T03-01  claude -p …  <span class="c-ok">done</span> <span class="c-num">b17e2c4</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-sec">gates</span>  typecheck <span class="c-ok">✓</span>  lint <span class="c-ok">✓</span>  test <span class="c-ok">✓</span>  <span class="c-ok">green at b17e2c4</span></span>
+<span class="l"><span class="c-prompt">$</span> <span class="cur"></span></span></pre>
+  </div>
+  <p class="showcase-note">An illustration of a session, not real output: tasks go to subagents one by one, the gates run once, a red gate becomes a <code>fix</code> task.</p>
+</section>
+
+<section class="block" id="how">
+  <p class="eyebrow"><b>02</b>How it works</p>
+  <h2>One run, end to end.</h2>
+  <p class="lead">Your agent stops losing the thread on long work: the queue is the memory, each task gets a clean context, and the checks run where they are cheap.</p>
+  <div class="split split-how">
+    <figure class="fig">
+      <svg viewBox="0 0 560 300" role="img" aria-label="spec-prep turns plan.md into state.yaml; spec-batch hands each task to a spec-run subagent, then runs the gates once; a red gate becomes a fix task">
+        <defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" class="arr-head"/></marker></defs>
+        <rect class="bx" x="8" y="24" width="112" height="44" rx="7"/><text x="22" y="51">plan.md</text><path class="wi" d="M120 46h44"/>
+        <rect class="bx hot" x="168" y="24" width="124" height="44" rx="7"/><text x="182" y="51">spec-prep</text><path class="wi" d="M292 46h44"/>
+        <rect class="bx" x="340" y="24" width="172" height="44" rx="7"/><text x="354" y="51">state.yaml</text><text class="lb" x="436" y="96">the only memory</text><path class="wi" d="M426 68v52"/>
+        <rect class="bx hot" x="340" y="124" width="172" height="44" rx="7"/><text x="354" y="151">spec-batch</text><path class="wi" d="M340 146h-74"/>
+        <rect class="bx" x="120" y="112" width="142" height="26" rx="6"/><text x="132" y="130">spec-run T01-01</text>
+        <rect class="bx" x="120" y="143" width="142" height="26" rx="6"/><text x="132" y="161">spec-run T01-02</text>
+        <rect class="bx" x="120" y="174" width="142" height="26" rx="6"/><text x="132" y="192">spec-run T01-03</text>
+        <text class="lb" x="8" y="152">fresh context</text><text class="lb" x="8" y="166">per task</text><path class="wi" d="M426 168v52"/>
+        <rect class="bx" x="340" y="224" width="172" height="44" rx="7"/><text x="354" y="251">gates · once</text>
+        <path class="wi red" d="M340 246H190v-42"/><text class="lb" x="200" y="240">red → fix task</text>
+      </svg>
+    </figure>
+    <div class="notes notes-col">
+      <p><strong>spec-prep</strong>Turns a plan, a spec or a conversation into a queue: specs <code>NN-*.md</code> split into small tasks, plus <code>state.yaml</code> - the only memory between runs.</p>
+      <p><strong>spec-batch</strong>Works through the queue like a production line: every task goes to a fresh <code>spec-run</code> subagent, and the main session accepts each result.</p>
+      <p><strong>spec-run</strong>Exactly one task in one context: load it, do it, record the state, commit, stop. By hand, as a subagent, or headless with <code>claude -p</code>.</p>
+      <p><strong>gates once per run</strong>Typecheck, lint, tests - whatever the repo has - run when the batch is done. A red gate finds its culprit and becomes a <code>fix</code> task.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="install">
+  <p class="eyebrow"><b>03</b>Install</p>
+  <h2>Up and running in two steps.</h2>
+  <p class="lead">The generated skills are committed in each project, so using them needs nothing installed. The CLI is only for creating and updating the copies.</p>
+
+  <ol class="steps">
+    <li class="step">
+      <div class="step-text">
+        <span class="step-no">step 1</span>
+        <h3>Get the CLI</h3>
+        <p>It is on npm and has no dependencies. Pin the version with <code>npx</code>: every machine then generates the same copies, and <code>check</code> never sees a newer kit than the one in <code>kit.lock</code>.</p>
+        <p class="req">Requires Node 22+, git, and Claude Code or Codex.</p>
+      </div>
+      <div class="win">
+        <div class="win-bar"><span class="win-title">~</span></div>
+<pre class="win-code"><code><span class="c-com"># nothing to install: npx fetches it once and caches it</span>
+<span class="c-prompt">$</span> npx volante-kit@{{ v }} init
+
+<span class="c-com"># or put `volante-kit` on your PATH</span>
+<span class="c-prompt">$</span> npm install -g volante-kit
+<span class="c-prompt">$</span> volante-kit --version
+<span class="c-muted">{{ v }}</span></code></pre>
+      </div>
+    </li>
+    <li class="step">
+      <div class="step-text">
+        <span class="step-no">step 2</span>
+        <h3>Add the kit to a project</h3>
+        <p><code>init</code> writes <code>.volante-kit/config.json</code> with values it detects: where skills go, the rules file, and the gates of your stack - Node, Python, Rust, Go or a Makefile.</p>
+        <p>Check at least <code>queue.root</code>, <code>commit.example</code> and <code>verify.gates</code>, then <code>diff</code> and <code>sync</code>.</p>
+      </div>
+      <div class="win">
+        <div class="win-bar"><span class="win-title">~/dev/my-app</span></div>
+<pre class="win-code"><code><span class="c-prompt">$</span> volante-kit init       <span class="c-com"># config.json + empty addendum.md</span>
+<span class="c-prompt">$</span> $EDITOR .volante-kit/config.json
+<span class="c-prompt">$</span> volante-kit diff       <span class="c-com"># what sync would change - writes nothing</span>
+<span class="c-prompt">$</span> volante-kit sync       <span class="c-com"># generates the skills and kit.lock</span>
+<span class="c-prompt">$</span> git add .volante-kit .claude
+<span class="c-prompt">$</span> git commit -m <span class="c-str">"chore(volante-kit): {{ v }}"</span></code></pre>
+      </div>
+    </li>
+  </ol>
+  <div class="notes">
+    <p><strong>already have spec-* skills?</strong><code>sync</code> stops instead of overwriting them. Move what is worth keeping into the addendum, then <code>volante-kit sync --adopt</code>.</p>
+    <p><strong>pre-commit hook</strong>Run <code>volante-kit check</code> there: it fails when someone edited a generated copy or changed <code>.volante-kit/</code> without <code>sync</code>.</p>
+    <p><strong>Codex too</strong>With an <code>.agents/skills</code> directory the copies go there, shared with Codex; link it for Claude Code with <code>ln -s ../.agents/skills .claude/skills</code>.</p>
+  </div>
+</section>
+
+<section class="block" id="use">
+  <p class="eyebrow"><b>04</b>Usage</p>
+  <h2>Plan it. Queue it. Run it.</h2>
+  <p class="lead">Inside the project, in Claude Code:</p>
+  <dl class="cmds">
+    <div><dt><code>/spec-prep auth docs/plan-auth.md</code></dt><dd>creates the queue <code>docs/specs/auth/</code> from the document: specs and <code>state.yaml</code></dd></div>
+    <div><dt><code>/spec-prep auth "add rate limiting to login"</code></dt><dd>adds one task to an existing queue</dd></div>
+    <div><dt><code>/spec-batch auth 8</code></dt><dd>runs up to 8 tasks through subagents, accepts each one, runs the gates once, repairs red ones, ends with a report</dd></div>
+    <div><dt><code>/spec-batch</code></dt><dd>lists the queues with their ready and waiting tasks, and asks which to run</dd></div>
+    <div><dt><code>/spec-run auth T01-03</code></dt><dd>one task in the current session (or the next ready one without an id)</dd></div>
+    <div><dt><code>bash .claude/skills/spec-run/spec-run-loop.sh auth 5</code></dt><dd>headless: one <code>claude -p</code> per task, then the gates and the repair rounds</dd></div>
+  </dl>
+
+  <div class="split">
+    <div class="win">
+      <div class="win-bar"><span class="win-title">docs/specs/auth/state.yaml</span></div>
+<pre class="win-code"><code><span class="c-key">format</span>: <span class="c-num">3</span>
+<span class="c-key">verification</span>: { ... }    <span class="c-com"># green or red at &lt;commit&gt;</span>
+<span class="c-key">tasks</span>:
+  - <span class="c-key">id</span>: T01-01
+    <span class="c-key">title</span>: Login form
+    <span class="c-key">spec</span>: 01-login.md
+    <span class="c-key">depends_on</span>: []
+    <span class="c-key">status</span>: <span class="c-ok">done</span>
+    <span class="c-key">commit</span>: <span class="c-num">abc123456</span>
+  - <span class="c-key">id</span>: T01-01a
+    <span class="c-key">kind</span>: check
+    <span class="c-key">title</span>: The form on a phone
+    <span class="c-key">status</span>: <span class="c-wait">waiting</span>
+    <span class="c-key">done_when</span>:
+      - <span class="c-str">"On an iPhone: the form fits the screen and
+         the keyboard does not cover the button."</span></code></pre>
+    </div>
+    <div class="side">
+      <h3>Your part of the loop</h3>
+      <p class="side-lead"><code>waiting</code> tasks are for you. Write the outcome into <code>note</code> and set <code>status: done</code> - or run <code>/spec-prep &lt;queue&gt;</code> when it creates work. What depends on it starts moving again.</p>
+      <ul class="kinds">
+        <li><span class="kind">decision</span> pick an option</li>
+        <li><span class="kind">action</span> do something outside the repo</li>
+        <li><span class="kind">session</span> work live with an agent</li>
+        <li><span class="kind">check</span> look at it on a device or in production</li>
+      </ul>
+      <p class="side-foot">See what waits: <code>node .claude/skills/spec-prep/queue.mjs status docs/specs/*/</code></p>
+    </div>
+  </div>
+
+  <div class="notes">
+    <p><strong>verification</strong><code>spec-batch</code> reports green, or the red gates and the fix tasks it is working through. A gate already red before the run is reported and left to you.</p>
+    <p><strong>code review</strong>The run ends with a triage verdict - <code>review</code> or <code>skip</code>. Ask for the review when you want it.</p>
+    <p><strong>headless permissions</strong>The loop cannot ask: allow the Bash commands a run needs (git, node, your gates) in the project's <code>.claude/settings.json</code>.</p>
+  </div>
+</section>
+
+<section class="block" id="config">
+  <p class="eyebrow"><b>05</b>Configuration</p>
+  <h2>Tuned in one closed file.</h2>
+  <p class="lead">Everything a project can change is a key of <code>config.schema.json</code>. Unknown keys are an error: a project sets data - paths, commands, modes - never its own steps.</p>
+  <div class="split">
+    <div class="win">
+      <div class="win-bar"><span class="win-title">.volante-kit/config.json</span></div>
+<pre class="win-code"><code>{
+  <span class="c-key">"format"</span>: <span class="c-num">3</span>,
+  <span class="c-key">"queue"</span>: { <span class="c-key">"root"</span>: <span class="c-str">"docs/specs"</span>, <span class="c-key">"example"</span>: <span class="c-str">"auth"</span> },
+  <span class="c-key">"commit"</span>: { <span class="c-key">"example"</span>: <span class="c-str">"feat(&lt;area&gt;): ... (&lt;id&gt;)"</span> },
+  <span class="c-key">"language"</span>: { <span class="c-key">"content"</span>: <span class="c-str">"English"</span> },
+  <span class="c-key">"verify"</span>: {
+    <span class="c-key">"mode"</span>: <span class="c-str">"run"</span>,
+    <span class="c-key">"gates"</span>: [
+      { <span class="c-key">"name"</span>: <span class="c-str">"typecheck"</span>, <span class="c-key">"run"</span>: <span class="c-str">"pnpm typecheck"</span> },
+      { <span class="c-key">"name"</span>: <span class="c-str">"lint"</span>, <span class="c-key">"run"</span>: <span class="c-str">"pnpm lint"</span>,
+        <span class="c-key">"fix"</span>: <span class="c-str">"pnpm lint --fix"</span> },
+      { <span class="c-key">"name"</span>: <span class="c-str">"test"</span>, <span class="c-key">"run"</span>: <span class="c-str">"pnpm test"</span> }
+    ],
+    <span class="c-key">"final"</span>: [{ <span class="c-key">"name"</span>: <span class="c-str">"e2e"</span>, <span class="c-key">"run"</span>: <span class="c-str">"pnpm e2e"</span> }]
+  },
+  <span class="c-key">"runner"</span>: { <span class="c-key">"model"</span>: <span class="c-str">"opus"</span> }
+}</code></pre>
+    </div>
+    <dl class="keys">
+      <div><dt><code>queue.root</code></dt><dd>where queues live, e.g. <code>docs/specs</code></dd></div>
+      <div><dt><code>queue.committed</code></dt><dd><code>false</code>: the queue stays local, only code is committed</dd></div>
+      <div><dt><code>commit.example</code></dt><dd>how the first line of a task commit starts</dd></div>
+      <div><dt><code>language.content</code></dt><dd>language of queue files and commits, e.g. <code>Polish</code></dd></div>
+      <div><dt><code>branch.mode</code></dt><dd><code>per-queue</code>: a branch per queue</dd></div>
+      <div><dt><code>verify.mode</code></dt><dd><code>run</code>, <code>spec</code> or <code>task</code> - how often the gates run</dd></div>
+      <div><dt><code>verify.gates</code></dt><dd>the repo's checks; <code>&lt;base&gt;</code> = where unverified work starts</dd></div>
+      <div><dt><code>verify.final</code></dt><dd>heavier gates once, after the gates are green</dd></div>
+      <div><dt><code>runner.model</code></dt><dd>model of the <code>spec-run</code> subagent</dd></div>
+      <div><dt><code>readonly_paths</code></dt><dd>directories tasks may read but never change</dd></div>
+    </dl>
+  </div>
+  <div class="split split-tight">
+    <div class="side">
+      <h3>Rules no setting covers</h3>
+      <p class="side-lead">go into <code>.volante-kit/addendum.md</code>. Only four sections, at most 60 lines each. Their text is appended at a fixed place in the core - it never replaces a step.</p>
+      <p class="side-foot">The full key list with defaults: <a href="{{ site.links.github }}/blob/main/config.schema.json"><code>config.schema.json</code></a>; complete setups in <a href="{{ site.links.github }}/tree/main/examples"><code>examples/</code></a>.</p>
+    </div>
+    <div class="win">
+      <div class="win-bar"><span class="win-title">.volante-kit/addendum.md</span></div>
+<pre class="win-code"><code><span class="c-sec">## Hard rules</span>
+- No `npm run deploy`, no writes to the production database.
+
+<span class="c-sec">## Verification</span>
+- SQL changes: also `npm run test:db` for the changed migration.
+
+<span class="c-sec">## Acceptance</span>
+- The task commit contains no `.env` or `out/`.
+
+<span class="c-sec">## Review</span>
+Sensitive files: `server/auth/**`, `server/billing/**`.</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="sync">
+  <p class="eyebrow"><b>06</b>Many repos</p>
+  <h2>Change the kit, never a copy.</h2>
+  <p class="lead">Found a better rule while working in one project? It goes into the kit - or, if it really belongs to that repo, into its addendum - and <code>sync</code> carries it everywhere.</p>
+  <div class="flow flow-sync">
+    <div class="win">
+      <div class="win-bar"><span class="win-title">how the copies are made</span></div>
+<pre class="win-code"><code><span class="c-accent">volante-kit/core/*.tmpl</span>  +  <span class="c-str">&lt;repo&gt;/.volante-kit/config.json</span> <span class="c-com">(+ addendum.md)</span>
+                  │  <span class="c-sec">volante-kit sync</span>
+                  ▼
+&lt;repo&gt;/.claude/skills/spec-{prep,batch,run}/   <span class="c-com"># generated, committed, never edited by hand</span>
+&lt;repo&gt;/.claude/agents/spec-run.md
+&lt;repo&gt;/.volante-kit/kit.lock                    <span class="c-com"># kit version + hashes of the copies</span></code></pre>
+    </div>
+  </div>
+  <div class="split">
+    <div class="win">
+      <div class="win-bar"><span class="win-title">~/dev</span></div>
+<pre class="win-code"><code><span class="c-prompt">$</span> npm install -g volante-kit@latest
+<span class="c-prompt">$</span> volante-kit diff ~/dev/project-a     <span class="c-com"># preview, writes nothing</span>
+<span class="c-prompt">$</span> <span class="c-sec">for</span> repo <span class="c-sec">in</span> ~/dev/project-a ~/dev/project-b; <span class="c-sec">do</span>
+    volante-kit sync <span class="c-str">"$repo"</span>
+  <span class="c-sec">done</span>
+<span class="c-com"># then review git status in each one and commit it</span>
+<span class="c-com"># as chore(volante-kit): X.Y.Z</span></code></pre>
+    </div>
+    <div class="notes notes-col">
+      <p><strong>hand edits are caught</strong>A generated file edited by hand fails <code>check</code> and blocks <code>sync</code> - a change is never lost silently.</p>
+      <p><strong>another machine</strong>Needs only <code>git pull</code> of the project to use the skills. Install the CLI there only to run <code>sync</code> or <code>check</code>.</p>
+      <p><strong>no global config</strong>On purpose: the copies must be reproducible from what is committed in the repo, or <code>check</code> would fail on the next machine.</p>
+      <p><strong>older format?</strong><code>volante-kit migrate &lt;repo&gt;</code> is a dry run; <code>--write</code> moves queues to format 3 and backs up the originals.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="dashboard">
+  <p class="eyebrow"><b>07</b>Dashboard</p>
+  <h2>Watch it work.</h2>
+  <p class="lead">A local web dashboard over the queues of one repo - or of all your repos and machines: what is done and what is next, what waits for you, whether the work passed the gates, and a live log of what the agents do right now. Below is the real thing, running on sample data.</p>
+  <div class="views" role="tablist" aria-label="Dashboard views">
+    <button type="button" role="tab" class="on" aria-selected="true" data-view="#/">All projects</button>
+    <button type="button" role="tab" aria-selected="false" data-view="#/p/my-app/queue/auth">A queue</button>
+    <button type="button" role="tab" aria-selected="false" data-view="#/log/my-app/T02-02/auth">Live log + a task</button>
+    <button type="button" role="tab" aria-selected="false" data-view="#/waiting">Waiting for you</button>
+  </div>
+  <div class="dash" data-demo="{{ '/demo/' | relative_url }}">
+    <div class="dash-bar">
+      <span class="dash-url"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>localhost:4317</span>
+      <a class="dash-open" href="{{ '/demo/' | relative_url }}" target="_blank" rel="noopener">Open the full demo <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="dash-view">
+      <iframe title="The volante-kit dashboard, a live demo with sample data" tabindex="0" loading="lazy"></iframe>
+      <div class="dash-hint" aria-hidden="true">It is the real dashboard on sample data - click around: tasks, the log, the drawer.</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p><strong>what waits for you</strong>Every <code>decision</code>, <code>check</code>, <code>action</code> and <code>session</code> across repos, with a Done button and a desktop notification when a new one appears.</p>
+    <p><strong>live log</strong>Claude Code sessions, <code>spec-run</code> subagents, the headless loop and gate runs - one stream. A task in it opens its steps beside the log.</p>
+    <p><strong>read-only by default</strong>It only reads the repo, except marking a user task done and removing a queue - each a git commit you can undo.</p>
+    <p><strong>many repos, many machines</strong>List them once in <code>~/.config/volante-kit/ui.json</code>. Reach it over SSH or Tailscale; other machines join as <code>remotes</code>.</p>
+  </div>
+  <p class="more"><a href="{{ site.links.github }}/blob/main/ui/README.md">The dashboard's README</a> covers SSH, Tailscale, other machines and running it as a service.</p>
+</section>
+
+<section class="block" id="cli">
+  <p class="eyebrow"><b>08</b>Reference</p>
+  <h2>The whole CLI.</h2>
+  <div class="win win-narrow">
+    <div class="win-bar"><span class="win-title">volante-kit --help</span></div>
+<pre class="win-code"><code><span class="c-sec">init</span>    [repo]                              create .volante-kit/ with detected values
+<span class="c-sec">diff</span>    [repo] [--config &lt;file&gt;] [--full]   what sync would change (writes nothing)
+<span class="c-sec">sync</span>    [repo] [--adopt]                    generate the skills, write kit.lock
+<span class="c-sec">check</span>   [repo] [--strict]                   config valid, copies untouched and up to date
+<span class="c-sec">lint</span>    [repo] [--config &lt;file&gt;]            validate every queue of the repo
+<span class="c-sec">migrate</span> [repo] [--write]                    queues and config of format 1 or 2 -&gt; 3
+<span class="c-sec">render</span>  &lt;config.json&gt; &lt;dir&gt;                 render the files into a directory (preview)
+
+<span class="c-com"># repo defaults to the current directory</span></code></pre>
+  </div>
+</section>
+
+<section class="download">
+  <div class="hero-mark small" aria-hidden="true">{% include logo.svg %}</div>
+  <h2>{{ site.tagline }}</h2>
+  <p>Add the kit to your first repo in a minute.</p>
+  <button class="install-cmd" type="button" data-copy="npx volante-kit@{{ v }} init" aria-label="Copy the install command">
+    <span class="dollar">$</span><code>npx volante-kit@{{ v }} init</code>
+    <svg class="icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+    <svg class="icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7"/></svg>
+  </button>
+  <p class="download-links">
+    <a class="version-pill" href="{{ '/CHANGELOG/' | relative_url }}">v{{ v }}</a>
+    <a href="{{ '/ARCHITECTURE/' | relative_url }}">architecture</a>
+    <a href="{{ '/FORMAT/' | relative_url }}">queue format</a>
+    <a href="{{ site.links.github }}">source</a>
+  </p>
+</section>

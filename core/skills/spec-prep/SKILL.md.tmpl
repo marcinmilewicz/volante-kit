@@ -1,0 +1,172 @@
+---
+name: spec-prep
+description: Prepare a queue for spec-run - create a queue, turn a spec or document into tasks, add a task, or turn a closed user task into work.
+argument-hint: '<{{queue.unit}} in {{queue.root}}, e.g. {{queue.example}}> [spec number | document path | new task description]'
+disable-model-invocation: true
+---
+
+<!-- {{notice}} -->
+
+# spec-prep - a spec in task format
+
+Work done BEFORE the first `spec-run`: the result is a spec `NN-*.md` in
+task layout and entries in `{{queue.state}}`. You do not change application
+code. The templates live in `{{paths.templates}}/`: `spec.md` and
+`state.yaml`. Write the text (titles, notes, prose) in {{language}}; keys,
+kinds and statuses stay in English.
+{{#if queue.local}}
+
+`{{queue.root}}/` is not tracked by git: queue files are local, with no
+commits and no history. Do not delete anything in them without asking -
+there is no copy.
+{{/if}}
+
+## Branches
+
+Pick one by argument:
+
+| Argument                                                  | Branch                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------- |
+| a queue without `state.yaml` (plus a description or talk) | New queue                                                      |
+| a queue and a spec number                                 | Rework an existing spec                                        |
+| a queue and a document path (plan, note, review)          | Rework a document (the result is a new `NN-*.md` in the queue) |
+| a queue and a task description                            | Add a task                                                     |
+| a queue where the user closed a user task with new work   | Decision to task                                               |
+| just a queue whose `state.yaml` exists                    | Rework the first spec no task entry names                      |
+
+One invocation reworks ONE spec: establishing the state from the code eats
+context, and the next spec deserves a fresh one. At the end, say what is
+left.
+{{#if queue.committed}}
+
+Before you start, `git status --short -- {{queue.dir}}` must be empty for
+the files you will change. If it is not: show the diff and ask the user
+before you add anything.
+{{/if}}
+
+## Format rules
+
+- **Task id**: `T<NN>-<kk>`, where `NN` is the spec number from the file
+  name and `kk` a running number from `01`. Ids are stable: removing a task
+  does not renumber the others. The task heading in the spec is
+  `### <id> <title>`.
+{{#if queue.cross_deps}}
+  An id is unique only within its queue, so outside it (a dependency from
+  another queue) you write `<queue>/<id>`.
+{{/if}}
+- **One task = one context**: one screen, one module with its test, one
+  migration, one audit. Size test: `Scope` fits in one paragraph and the
+  `Read` list in a few files.
+- **`Read` is the map of the task, found while planning.** A run spends
+  most of its time searching the code; you search once, so the runs do
+  not. Every entry is a path with the functions, types, routes or
+  components the task needs (with a line hint in a file over 300 lines -
+  never a large file as a whole), and why it is there: the code the task
+  changes, every caller that has to follow the change (`git grep` the
+  symbol; "no callers" when there are none), the existing test the new
+  one is modeled on and the helpers it uses, a skill. What several tasks
+  need - how tests are written here, mocks and fixtures, config facts -
+  goes once into Shared rules or the Map, not into each task.
+- **The agent checks `Done when`**: a test the task writes, a verification
+  command, a search result, an entry in a file. Tests are written in the
+  task that changes the behavior, even when the gates run them only at the
+  end of the run. A condition that needs a device, production or the user's
+  eyes is written as "a check task for the user: ...". A condition that
+  needs a user decision is a separate `decision` entry, not a criterion.
+- **Work outside the agent** (a decision, an API key, a change in another
+  repo, live work, anything from the `spec-run` Hard rules) is a user task
+  in `state.yaml`: `kind: decision`, `action` or `session`, `status:
+  waiting`, with the closing condition in the note; the tasks waiting for it
+  list its id in `depends_on`.
+- **A task is self-contained**: a run reads only sections 1-4 of the spec
+  and its own section. Everything it needs is in `Read` and `Scope`, or in
+  the note of a task it depends on.
+- **`state.yaml`**: one entry per task - `id`, `title`, `spec`,
+  `depends_on` (a list, `[]` for none), `status`; `kind` only when it is not
+  `task`. Entry order is work order. Kinds and statuses are defined in
+  `{{paths.spec_run}}`. It is strict YAML: put a value in double quotes when
+  it starts with a backtick or another special character, or contains `: `
+  or ` #`; several lines go into a `|-` block. The validator names the line
+  of every mistake.
+- **A planned task is defined in the spec** (`### <id>`, its entry has
+  `spec` and no `scope`); a task born during a run - derived work, a `fix`
+  from a red gate - is defined inline in `state.yaml` (`scope`, `read`,
+  `done_when`). Never both.
+- **A spec carries no state**: no "done on", no "Status" sections. State,
+  derived work, decisions and things to check are `state.yaml` entries{{#if queue.committed}},
+  history is Git{{/if}}. Facts about the code go to the spec's Map.
+- **Derived entries**: `spec-run` and the gate runner add `T<NN>-<kk><letter>`
+  entries themselves. Their ids are stable too.
+
+Every branch ends with the validator:
+`node {{paths.queue}} lint {{queue.dir}}{{lint_flags}}` exiting with code 0.
+
+## New queue
+
+1. Create `{{queue.state}}` from `templates/state.yaml` (`<queue>` replaced
+   by the queue name).
+2. Write each spec from `templates/spec.md` as `NN-name.md`. Establish the
+   Map from the code, not from memory, and fill each task's `Read` by
+   searching it (`grep -n`, `git grep`): the symbols the task changes,
+   their callers and the closest existing test.
+3. Add a `todo` entry in `state.yaml` for every task, with `spec` set.
+
+Done when the validator passes: every `### T..` heading has exactly one
+entry, and every id in `depends_on` exists.
+
+## Rework an existing spec or document
+
+1. **Establish the actual state from the code**, not from the description:
+   what from the work list is in the repo, what is pending as a user task
+   in `state.yaml`. "Done" in a description with no trace in the code is a
+   `todo` task, not a `done` entry.
+   Done when every item of the work list points to a file or a commit, or
+   has the verdict "not in the repo".
+2. **Rewrite the spec** into the `templates/spec.md` layout. Location facts
+   go to the Map, settled questions to Decisions, remaining work to tasks.
+   Descriptions of finished work and the "original scope" are dropped. A
+   source document outside the queue stays untouched; the spec points to it
+   in the `Source` field.
+3. **Finished work** gets `done` entries in `state.yaml` with the note
+   "Before task format" and whatever later tasks must know.
+4. **Remaining work** becomes `todo` tasks; work waiting for a user decision
+   or an external event becomes user tasks (`decision`, `action`, `session`)
+   with the reason in the note, and things the user must look at become
+   `check` entries.
+5. **Pin the spec's completion criteria to tasks**: a criterion without a
+   task that closes it means a task is missing.
+
+Done when the validator passes, no sentence about work status is left in
+the spec, and every item of the old work list is a task, a `done` entry or a
+decision in section 4.
+
+## Add a task
+
+A `### <id>` section in the spec with the next free number, and a `todo`
+entry in `state.yaml` at the position where it should be done. Something the
+user must check by hand is just a `check` entry (`status: waiting`, the
+checks in `done_when`) - no spec section.
+
+## Decision to task
+
+The user closed a user task in a way that creates work (a decision, or a
+`check` that found a problem): write a decision into section 4 of the spec,
+set the user task to `done` with the outcome in the note, and write the work
+as a new task whose `depends_on` points to that entry. Do not turn the user
+task itself into a task - its id is already in other tasks' `depends_on`.
+
+## Finish
+
+{{#if queue.committed}}
+Commit the changed queue files with explicit paths:
+`git commit -m "{{commit.docs_scope}}: ..." -- <paths>` (new files first
+`git add -- <paths>`). `spec-batch` and `spec-run` start only with a clean
+`state.yaml`, so without a commit the queue will not move.
+{{else}}
+The queue files stay local, without a commit.
+{{/if}}
+
+Report for the user: a table of the new entries (id, kind, title, status),
+with the reason for `waiting` and, for `done`, the evidence from the code in
+one phrase; below it, mismatches between the old description and the repo,
+and the specs still waiting to be reworked.

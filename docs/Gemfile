@@ -1,0 +1,13 @@
+# Local preview of the site with the same Jekyll stack GitHub Pages uses.
+# Run it through Docker (no Ruby on the machine needed): `npm run docs` from the repository root.
+source "https://rubygems.org"
+# 228+ brings jekyll 3.10 and liquid 4.0.4, which work on Ruby 3.3 (222 fails with "undefined method
+# `tainted?'").
+gem "github-pages", ">= 228", group: :jekyll_plugins
+gem "webrick"
+# Standard-library gems that newer Rubies no longer bundle but Jekyll 3.x still expects.
+gem "csv"
+gem "base64"
+gem "bigdecimal"
+gem "logger"
+gem "ostruct"

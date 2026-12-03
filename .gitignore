@@ -1,0 +1,13 @@
+node_modules/
+ui/dist/
+.DS_Store
+# Private notes and per-project drafts (diff --config local/...); never published.
+local/
+# The publishable dashboard, built by `npm run package` in ui/.
+ui/pkg/
+# The Jekyll site's local build (npm run docs / docs:build).
+docs/_site/
+docs/.jekyll-cache/
+docs/.jekyll-metadata
+docs/.bundle/
+docs/vendor/

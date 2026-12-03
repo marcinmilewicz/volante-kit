@@ -1,0 +1,20 @@
+{
+  "$schema": "../../config.schema.json",
+  "format": 3,
+  "rules_file": "AGENTS.md",
+  "queue": { "root": ".ai/specs", "example": "mobile", "committed": true },
+  "paths": { "skills": ".agents/skills", "agents": ".claude/agents" },
+  "commit": { "example": "feat(mobile): ... (<id>)" },
+  "verify": {
+    "mode": "run",
+    "gates": [
+      { "name": "typecheck", "run": "pnpm exec nx affected -t typecheck --base=<base>" },
+      { "name": "lint", "run": "pnpm exec nx affected -t lint --base=<base>", "fix": "pnpm exec nx affected -t lint --base=<base> --fix" },
+      { "name": "test", "run": "pnpm exec nx affected -t test --base=<base>" }
+    ],
+    "final": [{ "name": "pre-pr", "run": "bash scripts/pre-pr-gates.sh" }],
+    "parallel": true
+  },
+  "runner": { "model": "opus" },
+  "review": { "base": "origin/staging" }
+}

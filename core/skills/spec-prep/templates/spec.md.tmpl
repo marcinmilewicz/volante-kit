@@ -1,0 +1,68 @@
+# NN. <Spec title>
+
+Date: <YYYY-MM-DD>
+Format: tasks for the `spec-run` skill. Task state, decisions and things to
+check by hand live in `state.yaml` - this file is the plan and carries no
+state.
+Source: <document, ticket or conversation the spec comes from>
+Depends on: <other specs or "none">
+
+## 1. Goal
+
+<One or two sentences: what the user has once the whole spec is done.>
+
+## 2. Map
+
+<Where things live today: paths, modules, tables, and the functions, types
+and routes the tasks touch. A table or a list of paths. Location facts
+established from the code, no work status.>
+
+## 3. Shared rules
+
+<Rules for EVERY task of the spec: skills to read, data and copy
+conventions, what the agent cannot check itself. How a test is written
+here, once for all tasks: the runner, where tests live, the existing test
+to model on and its helpers (mocks, fixtures, temporary directories), and
+config facts a task would otherwise look up (module type, strictness).
+Every run reads this section, so keep it short.>
+
+## 4. Recorded decisions
+
+<Settled questions that narrow the scope: what was deliberately left out and
+why. A new user decision is added here, not in a task.>
+
+## 5. Tasks
+
+### TNN-01 <Short title>
+
+Depends on: none
+Read:
+
+- `<path/to/file>`: `<function>`, `<Type>` (l. ~<n>) - changes here
+- `<path/to/caller>`: `<call site>` - a caller that follows the change
+- `<path/to/a.test.ts>`: `<helper>` - the pattern for the new test
+- skill `<name>`
+
+Scope: <what gets built and where the task ends; what is OUT of scope.>
+Done when:
+
+- <a condition the agent can check: a test written for it, a command, a
+  search result>,
+- <a second condition>,
+- <"a check task for the user: ...", if something cannot be checked without
+  a device, production or the user's eyes>.
+
+### TNN-02 <Short title>
+
+Depends on: TNN-01
+Read: <as above>
+Scope: <as above>
+Done when:
+
+- <condition>.
+
+## 6. Completion criteria
+
+- <a condition for the whole spec, naming the task that closes it>,
+- every task of the spec has status `done` in `state.yaml`, and the gates
+  are green after the last of them.

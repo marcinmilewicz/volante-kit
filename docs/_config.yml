@@ -1,0 +1,52 @@
+# GitHub Pages site (Jekyll, "deploy from a branch": main, /docs). A landing page with the how-to
+# (index.html) plus the design documents of docs/ (ARCHITECTURE.md, FORMAT.md, CHANGELOG.md), rendered
+# as they are - they carry no front matter, the layout comes from `defaults` below.
+# No remote theme: _layouts/default.html and assets/css/site.css are the whole look.
+# Local preview: `npm run docs` from the repository root (Docker, no Ruby on the machine needed).
+
+title: volante-kit
+description: >-
+  Task-queue skills for coding agents - spec-prep, spec-batch and spec-run - generated into every repo
+  from one core and a closed per-project config.
+tagline: one core, every repo
+url: https://marcinmilewicz.github.io
+baseurl: /volante-kit
+repository: marcinmilewicz/volante-kit
+permalink: pretty
+locale: en-US
+
+# The kit release the landing page tells people to pin (`npx volante-kit@<version> init`).
+# Kept equal to package.json "version" by test/site.test.mjs.
+kit_version: 0.6.1
+
+author:
+  name: Marcin Milewicz
+
+links:
+  github: https://github.com/marcinmilewicz/volante-kit
+  npm: https://www.npmjs.com/package/volante-kit
+  npm_ui: https://www.npmjs.com/package/volante-kit-ui
+
+plugins:
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+relative_links:
+  enabled: true
+
+titles_from_headings:
+  strip_title: true
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: doc
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor

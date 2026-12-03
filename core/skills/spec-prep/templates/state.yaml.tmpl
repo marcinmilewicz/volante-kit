@@ -1,0 +1,24 @@
+# Task state - <queue>
+#
+# The queue for the spec-run skill ({{paths.spec_run}}) and the only memory between runs: what is done, what
+# is next, what waits for the user, and whether the committed work has passed the gates. One entry per task;
+# order is work order - the loop takes the first `todo` task of kind task or fix whose depends_on are all done.
+#
+# kind:   task (default) and fix are done by the agent; decision, action, session and check wait for the user.
+# status: todo, done, blocked, uncommitted (agent kinds); waiting, done (user kinds).
+# A task is defined by its `### <id>` section in `spec`, or inline here (scope + done_when) when it was born
+# during a run. A user closes a waiting task by writing the outcome into `note` and setting `status: done`
+# (or runs spec-prep when the outcome creates work). `verification` is written only by gates.mjs.
+#
+# Strict YAML: two spaces, one value per line; put a value in double quotes when it starts with ` or another
+# special character, or contains ": " or " #"; several lines go into a `|-` block.
+# Check: node {{paths.queue}} lint <queue directory>
+#
+# Example:
+#   - id: T01-02
+#     title: Session cookie
+#     spec: 01-login.md
+#     depends_on: [T01-01]
+#     status: todo
+format: 3
+tasks: []

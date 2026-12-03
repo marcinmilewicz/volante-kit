@@ -1,0 +1,76 @@
+# Code review after a queue - scope and procedure
+
+<!-- {{notice}} -->
+
+Task acceptance (step 3 of `SKILL.md`) checks conformance with the spec:
+scope, criteria, the `state.yaml` format. It does not look for logic bugs.
+Those are caught by a separate review, once per queue, after the gate run is
+green and before the PR. A per-task review does not pay off: most tasks are
+docs and tests, and the cost grows with the number of tasks, not with the
+risk. Run the review only when the user asks for it; the `spec-batch` report
+gives only the triage verdict.
+
+## Triage - is a review needed
+
+Base: `git merge-base HEAD {{review.base}}`. File list:
+`git diff --name-only <base>..HEAD`.
+
+{{#if addendum.review}}
+Steps 1-2 and the "what you look for" list are extended by the "This repo"
+section at the end of this file: its files to skip, sensitive files and
+risks take precedence.
+
+{{/if}}
+1. Drop the files that need no review: documentation (`*.md`, `*.mdx`),
+   translations, tests (`*.spec.*`, `*.test.*`), stories, queue files
+   (`{{queue.root}}/`) and volante-kit files.
+2. From the rest, take the sensitive files first:
+   - migrations and the database schema, access policies, grants,
+   - server code: API handlers, workers, crons, webhooks,
+   - authentication, sessions, permissions, payments, secrets and
+     configuration.
+3. Then the rest, starting with the files with the most changed lines
+   (`git diff --numstat <base>..HEAD`).
+
+Triage verdict: `review` (there are files from step 2, or a large code diff
+from step 3) or `skip` (nothing is left after step 1, or only minor
+changes), with one sentence of justification.
+
+## Review - what you look for
+
+The review list has at most 30 items, sensitive files first. Read the diff
+of the listed files (`git diff <base>..HEAD -- <file>`) and pull context
+from the repo as needed. Look only for:
+
+- correctness bugs: a wrong condition, an unhandled state, a race, a double
+  write, a wrong status mapping, a missing retry where the spec requires
+  one,
+- security bugs: missing authentication or authorization, data in an error
+  message, a secret in the code, no limit on a sensitive operation,
+- violations of the hard repo rules in `{{rules_file}}`,
+- a mismatch between the spec and the code that changes behavior for the
+  user.
+
+Do not report style, naming, improvement ideas, or anything the gates
+catch (typecheck, lint and tests have already passed).
+
+Each finding has: file and line, one sentence about the defect, a concrete
+failure scenario (which input or state gives the wrong result) and a
+confidence: `confirmed` (the scenario was checked in the code) or
+`plausible`. Findings go from most to least severe (verdict `findings`).
+Without findings: verdict `clean`, with one line on what was looked at.
+
+## After the review
+
+Fixes for findings are a separate `fix(...)` commit with explicit paths,
+followed by the gates again. A finding judged false gets one sentence of
+justification in the report and no code change. Whether to fix is the
+user's decision.
+{{#if addendum.review}}
+
+## This repo
+
+From `.volante-kit/addendum.md`, section Review:
+
+{{addendum.review}}
+{{/if}}

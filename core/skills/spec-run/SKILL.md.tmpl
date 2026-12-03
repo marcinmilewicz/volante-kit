@@ -1,0 +1,336 @@
+---
+name: spec-run
+description: One run of a task-format queue - takes the next task from state.yaml, does it, commits, updates the state and stops.
+argument-hint: '<{{queue.unit}} in {{queue.root}}, e.g. {{queue.example}}> [task id, e.g. T01-02]'
+disable-model-invocation: true
+---
+
+<!-- {{notice}} -->
+
+# spec-run - one task, one context
+
+A run does EXACTLY ONE task and stops. The next task gets the next fresh
+context (a `spec-run` subagent from the `spec-batch` skill, the loop
+`{{paths.loop}}`, or the user after `/clear`), so everything that must
+survive is written to files. Every thing has ONE place:
+
+| What                                                              | Where                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- |
+| the task, its status, hash, note for later tasks                  | its entry in `{{queue.state}}`                                |
+| work found during the task                                        | a NEW `task` entry in `state.yaml`, defined inline            |
+| a user decision, an action outside the repo, live work with the user | a NEW `decision`, `action` or `session` entry              |
+| what the user must check with their eyes or on a device           | a NEW `check` entry: the checks go into its `done_when`       |
+| a fact about the code later tasks need (where, how)               | the Map or Decisions section of the spec `NN-*.md`            |
+| a change to the repo rules                                        | `{{rules_file}}` (within the task scope, otherwise a derived task) |
+| what was checked, a mismatch with the spec, an out-of-scope file  | the commit message                                            |
+
+`state.yaml` is the only queue and the only state: the loop sees only its
+entries, so anything written elsewhere as "to do" or "to check" does not
+exist. Do not change task text in the spec; you only add facts to the Map
+and Decisions.
+
+{{#if queue.local}}
+`{{queue.root}}/` is not tracked by git: you change queue files in place and
+never commit them (`git add -f` is forbidden). The history of a task is the
+commit of its repo changes and the hash in its `commit` field.
+
+{{/if}}
+In a run from the loop or as a subagent, nobody will answer a question.
+Resolve a doubt with the most cautious option and record it as a decision
+entry (step 6) instead of asking. The repo rules in `{{rules_file}}` apply in
+full. Write queue text (titles, notes, scopes) and commit messages in
+{{language}}; keys, kinds and statuses stay as they are.
+
+## Hard rules
+
+- No `git push`, `git commit --amend`, `reset --hard`, `rebase`, `stash`,
+  `checkout --` on other people's files, or `--no-verify`. You do not create
+  or switch branches.
+- Do not change volante-kit files: the `spec-*` skills, the `spec-run` agent
+  and the `.volante-kit/` directory. A bug in them is an `action` entry for
+  the user with a description.
+- Secrets (keys, tokens, `.env` contents) never go into files, commit
+  messages or the report.
+{{#if readonly_paths}}
+- Read only - no changes, commits or temporary files:
+{{#each readonly_paths}}
+  - `{{.}}`
+{{/each}}
+{{/if}}
+{{#if addendum.hard_rules}}
+
+Hard rules of this repo (`.volante-kit/addendum.md`):
+
+{{addendum.hard_rules}}
+{{/if}}
+
+A task whose `Done when` needs something from this list, without a user
+task in `depends_on` that takes care of it, is a hard blocker (see Statuses).
+
+## Steps
+
+1. **Pick the task.** The task from the argument, or the one
+   `node {{paths.queue}} next {{queue.dir}}{{lint_flags}}` prints
+   (`<id> <kind> <spec>`: the first `todo` entry of kind `task` or `fix`
+   whose `depends_on` are all `done`).
+   Nothing printed: say so in one sentence and stop without changing any
+   file (that is how the loop detects the end).
+   Done when you know the task id, its kind and its spec.
+
+2. **Load only your task.** `node {{paths.queue}} show {{queue.dir}} <id>` prints
+   everything you need from the queue in one call: the entry, its
+   definition (the `### <id>` section of the spec, or `scope`, `read` and
+   `done_when` of the entry itself - inline tasks, every `fix`), the status
+   and `note` of the tasks you depend on, and sections 1-4 of the spec
+   (Goal, Map, Shared rules, Recorded decisions). Do not open the spec or
+   `state.yaml` for this. Then read what `Read` names - all of it in ONE
+   turn: several tool calls in one message, or one command printing several
+   line ranges, never one file per turn. For an entry that names a
+   function or a type, `grep -n` it and read that range, not the whole
+   file; large files (over 1000 lines, `wc -l`) only in slices. Other tasks
+   and other specs stay unread.
+   Done when you can restate the scope and `Done when` in your own words.
+
+3. **Check the working tree.** `git status --short`. Files changed before
+   you started belong to someone else: they stay untouched and out of your
+   commit. If the task needs to edit a file that is already changed, that is
+   a hard blocker.
+{{#if queue.committed}}
+   Exception: when `state.yaml` or your spec is changed, you cannot record
+   even a blocker without pulling someone else's change into your commit -
+   say so in one sentence and stop without changing any file. Not an
+   exception: when the prompt says `Commit hash: recorded by the orchestrator`,
+   a changed `state.yaml` holds the hashes the orchestrator recorded for
+   earlier tasks - it goes into your commit as it is.
+{{else}}
+   Git does not see the queue files - they are not someone else's changes.
+{{/if}}
+   Done when you have the list of other people's paths.
+
+4. **Do the task** within its scope. Establish the actual state from the
+   code, not from the description; describe a mismatch with the spec in the
+   commit message. The Map, `Read` and the notes of your dependencies are
+   facts already established: do not search for them again. Search only for
+   what none of them names, and batch those searches in one turn as well. A
+   fact you had to search for that a later task of the spec will also need
+   (a caller, a test helper, a config detail) goes into the Map (step 6). Something needed but out of scope is a derived task
+   (step 6), not extra work. The only exception: a file outside the scope
+   without which a `Done when` item cannot be met - change it, and name the
+   file and the item that required it in the commit message.
+
+   A `fix` task was added by the gate run: its scope names the red gates and
+   the suspect files, and the command that shows the error - run it first
+   (the queue never holds gate output). Fix the code, not the
+   check - never delete, skip or weaken a test, an assertion, a type or a
+   lint rule to get a gate green. When the test itself contradicts the spec,
+   fix the test and say why in the commit message; when it is unclear which
+   side is wrong, add a `decision` entry. When the cause is outside this
+   work (someone else's files), set `blocked` with the reason.
+   Done when every `Done when` item is met, or has a derived task or a user
+   task.
+
+5. **Verify.**
+{{#if verify.deferred}}
+   - **A `task` whose prompt says "Verification: deferred"** (dispatched by
+     `spec-batch` or the loop): run nothing a gate runs - no tests (not even
+     the ones you wrote), no typecheck, no lint or check, no build, not
+     "just to see". Write the tests `Done when` asks for, as carefully as for
+     a verified run, where the gates will find them (directory, naming,
+     imports). The gates run
+     once, at the end of the {{#if verify.spec_mode}}spec or of the {{/if}}run,
+     and a red gate comes back as a `fix` task for the task that caused it.
+     Instead of "Checked", the commit message has the line
+     `Verification: deferred to the gate run`.
+   - **A `fix` task**: run its gates, as often as you need -
+     `node {{paths.gates}} {{queue.dir}} --only <its gates, comma-separated>`.
+   - **A standalone run** (by hand, no "deferred" in the prompt): run the
+     gates once before the commit - `node {{paths.gates}} {{queue.dir}}`.
+{{else}}
+   Run the gates before the commit: `node {{paths.gates}} {{queue.dir}}`
+   (a `fix` task: `--only <its gates, comma-separated>`).
+{{/if}}
+
+   The gates of this repo (`{{paths.gates_config}}`):
+{{#each verify.gate_lines}}
+   - {{.}}
+{{/each}}
+{{#if !verify.gate_lines}}
+   - none configured: run the tests you wrote or changed in the task
+     (`Done when`) yourself, unless the run is deferred.
+{{/if}}
+{{#if addendum.verification}}
+
+   Verification rules of this repo (`.volante-kit/addendum.md`){{#if verify.deferred}} - in a
+   deferred run they belong to the gate run, not to this step{{/if}}:
+
+{{addendum.verification}}
+
+{{/if}}
+   A failure in other people's files from step 3 is a derived task, not
+   yours to fix; fix failures in your own files. What you ran and its result
+   go into the commit message.
+   Done when every gate you ran is green{{#if verify.deferred}}, or the run is deferred and the
+   tests are written{{/if}}.
+
+6. **Record the state** in `state.yaml`. Each place holds only its own
+   thing:
+
+   - **Your entry**: `status`, `date`, `note` (one or two lines of what the
+     next task MUST know: a new path, a changed shape, a pitfall). Simple
+     fields can be set with
+     `node {{paths.queue}} set {{queue.dir}} <id> status=done date=<YYYY-MM-DD> "note=<text>"`
+     (it rewrites the file in the canonical layout and runs the validator).
+   - **Derived tasks**: a new entry directly below yours (after your other
+     derived entries), id = your id plus a letter (`T05-01a`, `T05-01b`),
+     defined inline with `scope`, `read` and `done_when`, and `spec` set to
+     your spec so that its sections 1-4 are the context. Created ONLY for: a
+     gap in `Done when`, a bug found, something needed from outside the
+     scope, a failure in other people's files. Improvement ideas are not
+     tasks.
+   - **User tasks**: a new entry below yours with `status: waiting` and no
+     scope: `kind: decision` (`note` = the options, the recommendation and
+     what was assumed for now), `kind: action` (something the user does
+     outside the repo), `kind: session` (the user working live with an
+     agent), or `kind: check` (what the user must check with their eyes, on
+     a device or in production - one item per line in `done_when`: what,
+     where, what to expect). Tasks that depend on it get its id in
+     `depends_on`. A `Done when` item of an older spec that says
+     "`checks.md` has an item" means a `check` entry.
+   - **Facts about the code** found in the task that later tasks need: the
+     Map or Decisions section of the spec, not the note.
+
+   Then `node {{paths.queue}} lint {{queue.dir}}{{lint_flags}}` must exit with
+   code 0 - otherwise fix your entries (the message names the line).
+   Done when someone without this session knows from `state.yaml` what was
+   done, what follows from it, and what the user must act on.
+
+7. **Commit and stop.** The first line of the commit follows
+   `{{commit.example}}`; the body says what was checked (commands and
+   results, or `Verification: deferred to the gate run`), the mismatch with
+   the spec, and every file outside the scope with the item that required it.
+{{#if commit.coauthor}}
+   Last line: `Co-Authored-By: <full model name from the prompt> <noreply@anthropic.com>`.
+{{/if}}
+{{#if queue.committed}}
+   The commit contains the task files plus `state.yaml` and the spec (when
+   you added a Map fact or a decision), with explicit paths:
+   `git commit -m "..." -- <paths>` (new files first `git add -- <paths>`).
+   In this commit your entry has no `commit`.
+   - **The prompt says `Commit hash: recorded by the orchestrator`**
+     (`spec-batch`, the loop): this is your only commit. The orchestrator
+     records its hash in `state.yaml` after you stop.
+   - **A standalone run**: record the hash and commit `state.yaml` alone in a
+     SEPARATE commit:
+     `node {{paths.queue}} set {{queue.dir}} <id> commit=$(git rev-parse --short=9 HEAD)`, then
+     `git commit -m "{{commit.docs_scope}}: commit hash of <id> in state.yaml" -- <path to state.yaml>`.
+     Not with `--amend`: amending changes the hash, so the recorded one would
+     point to a commit that is not in the history.
+   A run without task code (`blocked`, or the task stays `todo` behind a new
+   user task) makes one commit with the queue files only:
+   `git commit -m "{{commit.docs_scope}}: <id> <status>" -- <paths>`; the
+   entry gets no `commit`.
+{{else}}
+   The commit contains only the task files, with explicit paths:
+   `git commit -m "..." -- <paths>` (new files first `git add -- <paths>`);
+   no file from `{{queue.root}}/`. When the prompt says
+   `Commit hash: recorded by the orchestrator` (`spec-batch`, the loop), the
+   orchestrator records its hash after you stop. A standalone run records it
+   in the queue file itself (in place, without a commit):
+   `node {{paths.queue}} set {{queue.dir}} <id> commit=$(git rev-parse --short=9 HEAD)`.
+   A run without task code (`blocked`, or the task stays `todo` behind a new
+   user task) makes no commit; the entry gets no `commit`.
+{{/if}}
+   For `done`: done when the task commit contains the task files
+   (`git show --stat <hash>`), and in a standalone run the entry holds its
+   hash.
+   Finally the report with fixed labels, exactly four lines and nothing
+   else. It is read by the `spec-batch` acceptance, not by a human; the
+   description of changes and the file list are in the commit:
+
+   ```
+   Queue: <{{queue.unit}}>
+   Commit: <full hash of the task commit | none>
+   Status: <task id> <status written to state.yaml>
+   Derived: none | <ids of the added entries, comma-separated>
+   ```
+
+   Stop. Do not start the next task.
+
+## Kinds and statuses
+
+| Kind       | Who   | Statuses                               | Defined by                                      |
+| ---------- | ----- | -------------------------------------- | ----------------------------------------------- |
+| `task`     | agent | `todo` -> `done`, `blocked`, `uncommitted` | `### <id>` in the spec, or inline `scope` + `done_when` |
+| `fix`      | agent | as `task`                              | inline, with `gates`; added by the gate run     |
+| `decision` | user  | `waiting` -> `done`                    | `note`: options, recommendation, assumption     |
+| `action`   | user  | `waiting` -> `done`                    | `note`: what to do outside the repo             |
+| `session`  | user  | `waiting` -> `done`                    | `note`: what to do live with an agent           |
+| `check`    | user  | `waiting` -> `done`                    | `done_when`: what, where, what to expect        |
+
+| Status        | Meaning                                                                       |
+| ------------- | ----------------------------------------------------------------------------- |
+| `todo`        | ready to take once its `depends_on` are `done`                                |
+| `done`        | code committed; criteria met or split into derived tasks                      |
+| `blocked`     | hard blocker; the reason is in the note                                       |
+| `waiting`     | a user task is open; the loop skips it and the tasks that depend on it        |
+| `uncommitted` | work is ready but the commit failed; the loop stops on this status            |
+
+A hard blocker is only this: the task needs something from the Hard rules,
+or a file it needs has someone else's changes. Then: revert your own
+unfinished code changes (only your files), set `blocked` with the reason in
+the note{{#if queue.committed}}, commit only the queue files{{/if}} and stop.
+
+A missing decision, without which every option would be a guess, is NOT a
+blocker: revert unfinished changes, add a `decision` entry, add its id to
+your task's `depends_on` and leave the task `todo`{{#if queue.committed}}, then commit only the queue files{{/if}}.
+The loop takes the task again once the user closes the decision. Everything
+else (no device, uncertain copy) is the most cautious option in the code, a
+decision entry or a `check` entry, with status `done`.
+
+A commit rejected by the pre-commit hook: fix it if the cause is in your
+files. If the cause is in someone else's work, leave the changes in the
+tree, set `uncommitted` with the name of the gate in the note, and stop.
+
+## Derived entries - example
+
+Task `T05-01` found a failing test written by someone else, needs a decision
+and left something to check on a device:
+
+```yaml
+  - id: T05-01
+    title: Key parity guard
+    spec: 05-parity.md
+    depends_on: []
+    status: done
+    date: 2026-10-06
+    commit: aa57c8127
+    note: Test in `parity.spec.ts`; check T05-01c on a phone.
+  - id: T05-01a
+    title: Fix the load-source test
+    spec: 05-parity.md
+    depends_on: []
+    status: todo
+    read: [test/load-source.spec.ts]
+    scope: "From T05-01: the test scans a removed directory; point it to `src/sources`. Out of scope: other tests."
+    done_when:
+      - the test reads `src/sources` and covers both locales
+  - id: T05-01b
+    kind: decision
+    title: Plural forms in the guard
+    status: waiting
+    note: "Options: by base key (assumed) / every form. Recommendation: base key."
+  - id: T05-01c
+    kind: check
+    title: Parity warning on a phone
+    status: waiting
+    done_when:
+      - "On an iPhone, Settings > Language: switching to German shows no missing-key warning."
+```
+
+## Preparing a queue
+
+Creating a queue, turning a document into tasks, adding a task and turning a
+closed decision into work belong to the user's `spec-prep` skill
+(`{{paths.spec_prep}}`). A task run does not read it; it takes the format of
+a spec section from `{{paths.templates}}/spec.md` and of an entry from
+`{{paths.templates}}/state.yaml`.

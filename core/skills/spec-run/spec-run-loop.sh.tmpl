@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# {{notice}}
+#
+# The headless loop: works through a queue task by task, each in a NEW context (one `claude -p` call = one run of
+# the spec-run skill = one task){{#if verify.deferred}}, and runs the gates once, when it runs out of tasks{{/if}}.
+#
+# Usage: bash {{paths.loop}} <{{queue.unit}} in {{queue.root}}> [max task runs]
+#   bash {{paths.loop}} {{queue.example}}
+#   bash {{paths.loop}} {{queue.example}} 3
+#
+# Permissions: `claude -p` cannot ask for approval, and `--permission-mode acceptEdits` approves only file edits.
+# Allow the Bash commands a run needs (git add/commit/status/log/show/rev-parse/cat-file, node, the gate commands)
+# in the project's .claude/settings.json - otherwise a run cannot commit or verify.
+#
+# The loop stops when:
+#   - the queue validator reports an error (checked before every run),
+#   - no task is ready (`queue.mjs next` prints nothing) or the run limit is reached,
+#   - a run did not change state.yaml (an interrupted run),
+#   - an `uncommitted` status appeared (commit rejected - needs a human),
+#   - `claude` exited with an error.
+#
+# A run makes one commit; the loop records its hash in state.yaml (`queue.mjs set ... commit=`), and the change rides
+# along with the next task commit or the gate run{{#if queue.committed}}, or is committed when the loop ends{{/if}}.
+{{#if verify.deferred}}
+# Before it stops for lack of tasks or at the limit{{#if verify.spec_mode}}, and whenever the next task belongs to another spec{{/if}}, it
+# runs the gates once (`gates.mjs --record`) when committed work is unverified. A red gate adds fix tasks to the
+# queue; the loop runs them (they do not count toward the limit) and runs the gates again - at most two repair
+# rounds.
+{{/if}}
+#
+# The log of every run goes to a new private directory $TMPDIR/spec-run-<{{queue.unit}}>.XXXXXX/ (printed at the start);
+# its .repo file names the repo, so a log is told apart from one of another repo with a {{queue.unit}} of the same name.
+set -euo pipefail
+
+name="${1:?usage: spec-run-loop.sh <{{queue.unit}} in {{queue.root}}> [max task runs]}"
+max="${2:-20}"
+case "$max" in
+  '' | *[!0-9]*)
+    echo "usage: spec-run-loop.sh <{{queue.unit}} in {{queue.root}}> [max task runs] - the limit is a number" >&2
+    exit 2
+    ;;
+esac
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+queue="{{queue.root}}/$name"
+state="$queue/state.yaml"
+if [ ! -f "$state" ]; then
+  echo "No $state - the queue is not in task format (format 3)." >&2
+  exit 1
+fi
+
+logs="$(mktemp -d "${TMPDIR:-/tmp}/spec-run-$name.XXXXXX")"
+printf '%s\n' "$root" >"$logs/.repo"
+echo "Logs: $logs"
+start="$(git rev-parse HEAD)"
+
+checksum() {
+  git hash-object "$state"
+}
+
+# A field of a task's entry (status, commit), from the header `queue.mjs show` prints.
+field_of() {
+  node "{{paths.queue}}" show "$queue" "$1" | sed -n "s/^$2: //p" | head -n 1
+}
+
+{{#if queue.committed}}
+# Hashes the loop recorded and nothing has committed yet (the last task's, or those of an interrupted loop).
+commit_hashes() {
+  if [ "$(node "{{paths.queue}}" changes "$queue")" = hashes ]; then
+    if git commit -q -m "{{commit.docs_scope}}: commit hashes in state.yaml" -- "$state"; then
+      echo "Committed the recorded commit hashes of $state."
+    else
+      echo "Could not commit the recorded commit hashes of $state - commit it by hand." >&2
+    fi
+  fi
+}
+
+{{/if}}
+has_uncommitted() {
+  grep -qE "^[[:space:]-]*status:[[:space:]]*[\"']?uncommitted[\"']?[[:space:]]*(#.*)?\$" "$state"
+}
+
+# 0 = verified (or nothing to verify), 1 = red with fix tasks in the queue, 2 = stop.
+verify() {
+{{#if verify.deferred}}
+  if ! node "{{paths.queue}}" pending "$queue" >/dev/null; then
+    return 0
+  fi
+  local log code=0
+  log="$logs/$(date +%Y%m%d-%H%M%S)-gates.log"
+  echo "Gates -> $log"
+  node "{{paths.gates}}" "$queue" --record --base "$start"{{#if verify.final_lines}} --final{{/if}} >"$log" 2>&1 || code=$?
+  grep -E '^(Gates|PASS|FAIL|SKIP|WARN|Recorded|Fix tasks|     suspects|     no task)' "$log" || true
+  case "$code" in
+    0) return 0 ;;
+    1)
+      if [ -n "$(node "{{paths.queue}}" next "$queue" --kind fix{{lint_flags}})" ]; then
+        return 1
+      fi
+      echo "Stop: a gate is red, but no task of this work is a suspect (red before it?) - see $log" >&2
+      return 2
+      ;;
+    *)
+      echo "Stop: the gate run could not finish or record its result (exit $code) - see $log" >&2
+      return 2
+      ;;
+  esac
+{{else}}
+{{#if verify.final_lines}}
+  echo "Final gates"
+  node "{{paths.gates}}" "$queue" --only {{verify.final_names}} || return 2
+{{/if}}
+  return 0
+{{/if}}
+}
+
+{{#if queue.committed}}
+commit_hashes
+trap commit_hashes EXIT
+
+{{/if}}
+runs=0
+repairs=0
+need_verify=0
+last_spec=""
+while :; do
+  if ! node "{{paths.queue}}" lint "$queue"{{lint_flags}} >/dev/null; then
+    echo "Stop: the queue validator reports errors: node {{paths.queue}} lint $queue{{lint_flags}}" >&2
+    exit 1
+  fi
+  # After a red gate run, and past the limit, only fix tasks run until the gates are green again.
+  if [ "$need_verify" = 1 ] || [ "$runs" -ge "$max" ]; then
+    next="$(node "{{paths.queue}}" next "$queue" --kind fix{{lint_flags}})"
+  else
+    next="$(node "{{paths.queue}}" next "$queue"{{lint_flags}})"
+  fi
+  id="" kind="" spec=""
+  if [ -n "$next" ]; then
+    read -r id kind spec <<<"$next"
+  fi
+
+  point=""
+  if [ -z "$next" ] && [ "$need_verify" = 1 ]; then
+    point="repair"
+  elif [ -z "$next" ]; then
+    point="end"
+{{#if verify.spec_mode}}
+  elif [ "$kind" = task ] && [ -n "$last_spec" ] && [ "$spec" != "$last_spec" ]; then
+    point="spec"
+{{/if}}
+  fi
+  if [ -n "$point" ]; then
+    if [ "$point" = spec ]; then
+      last_spec="$spec"
+    fi
+    result=0
+    verify || result=$?
+    if [ "$result" = 2 ]; then
+      exit 1
+    fi
+    if [ "$result" = 1 ]; then
+      repairs=$((repairs + 1))
+      if [ "$repairs" -gt 2 ]; then
+        echo "Stop: the gates are still red after 2 repair rounds - see the fix tasks in $state" >&2
+        exit 1
+      fi
+      echo "Repair round $repairs: fix tasks added."
+      need_verify=1
+      continue
+    fi
+    need_verify=0
+    if [ "$point" = end ]; then
+      if [ "$runs" -ge "$max" ]; then
+        echo "Stop: limit of $max task runs reached."
+      else
+        echo "Done: no ready task left in $state."
+      fi
+      exit 0
+    fi
+    if [ "$point" = repair ]; then
+      continue
+    fi
+  fi
+
+  prompt="Read {{paths.spec_run}} and do one run for the queue $queue, task $id. This is a run from the loop: nobody will answer questions. Commit hash: recorded by the orchestrator - make one commit and leave commit of your entry empty."
+{{#if verify.deferred}}
+  if [ "$kind" = task ]; then
+    prompt="$prompt Verification: deferred - write the tests from Done when and run nothing a gate runs: no tests, no typecheck, no lint or check, no build; the gates run once at the end of the run."
+  fi
+{{/if}}
+  before="$(checksum)"
+  head_before="$(git rev-parse HEAD)"
+  log="$logs/$(date +%Y%m%d-%H%M%S)-$id.log"
+  echo "Run $id ($kind) -> $log"
+
+  if ! claude -p "$prompt" --permission-mode acceptEdits >"$log" 2>&1; then
+    echo "Stop: claude exited with an error, see $log" >&2
+    exit 1
+  fi
+  tail -n 5 "$log"
+
+  if has_uncommitted; then
+    echo "Stop: a task has status 'uncommitted' - the commit needs a human." >&2
+    exit 2
+  fi
+  if [ "$(checksum)" = "$before" ]; then
+    echo "Stop: the run did not change $state (an interrupted run?), see $log"
+    exit 0
+  fi
+  # The hash of the task commit: the task is done, it made a commit, and its entry has no hash yet.
+  if [ "$(field_of "$id" status)" = done ] && [ -z "$(field_of "$id" commit)" ] && [ "$(git rev-parse HEAD)" != "$head_before" ]; then
+    node "{{paths.queue}}" set "$queue" "$id" "commit=$(git rev-parse --short=9 HEAD)" >/dev/null
+  fi
+  if [ "$kind" = task ]; then
+    runs=$((runs + 1))
+    last_spec="$spec"
+  fi
+done

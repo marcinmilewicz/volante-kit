@@ -1,0 +1,38 @@
+{
+  "name": "volante-kit-ui",
+  "version": "0.6.0",
+  "description": "Local dashboard for volante-kit queues of one repo or many: tasks, what waits for you, verification and a live log of agent activity.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "volante-kit-ui": "bin/volante-kit-ui.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
+    "test": "node --test 'test/*.test.ts'",
+    "package": "npm run typecheck && npm test && node scripts/package.mjs && node scripts/smoke.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "demo": "node scripts/demo-record.mjs && vite build --mode demo --base ./ --outDir ../docs/demo --emptyOutDir",
+    "demo:build": "vite build --mode demo --base ./ --outDir ../docs/demo --emptyOutDir"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}
