@@ -6,8 +6,8 @@
 
 title: volante-kit
 description: >-
-  Task-queue skills for Claude Code - spec-prep, spec-batch and spec-run - generated into every repo
-  from one core and a closed per-project config.
+  A mini software factory loop for Claude Code - spec-prep, spec-batch and spec-run - generated into
+  every repo from one core and a closed per-project config.
 # The link preview is a large card (og:image, set for every page in `defaults`); its source is
 # scripts/og-card.html.
 twitter:

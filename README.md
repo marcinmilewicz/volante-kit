@@ -1,6 +1,7 @@
 # volante-kit
 
-Task-queue skills for coding agents, kept in one place and generated into every repo that uses them.
+A mini software factory loop for Claude Code: task-queue skills kept in one place and generated into every repo that
+uses them.
 
 - **`spec-prep`** turns a plan, a spec or a conversation into a queue: specs `NN-*.md` split into small tasks,
   plus `state.yaml`, the state of the queue and the only memory between runs.
@@ -121,7 +122,9 @@ Your part of the loop:
 - **Code review**: `spec-batch` ends with a triage verdict (`review` or `skip`); ask for the review when you
   want it.
 - The headless loop cannot ask for permissions: allow the Bash commands a run needs (git, node, your
-  verification commands) in the project's `.claude/settings.json`.
+  verification commands) in the project's `.claude/settings.json`. Claude Code reads those rules only in a directory
+  you trusted: open `claude` in the repo once and accept the trust dialog (on every new clone or machine too),
+  otherwise a run cannot commit and the loop stops.
 
 ## 4. Configure a project
 
@@ -253,7 +256,16 @@ volante-kit render  <config.json> <dir>              render the files into a dir
 ```sh
 npm test                                              # node --test, no dependencies
 node bin/volante-kit.mjs render examples/monorepo-batch/config.json /tmp/preview
+npm run e2e                                           # the real Claude Code end to end - costs tokens
 ```
+
+`npm run e2e` (`scripts/e2e.mjs`) goes through this README with the real `claude`: it installs the packed kit into an
+empty directory, makes a small Node repo, runs `init`, `diff`, `sync` and `check`, `/spec-prep` on a plan, the
+headless loop, closes the decision the plan asks for and runs `/spec-batch` on the rest. It passes when every task is
+done with its own commit, the gates are green, the repo's tests pass, the code does what the plan says and `check`,
+`lint` and `git status` are clean. About 10 minutes and a few dollars with opus; `--model sonnet` is cheaper,
+`--from-npm [version]` tests a published kit, `--keep` leaves the repo and the logs. Run it before a release that
+changes `core/`.
 
 Rules for changes are in `AGENTS.md`; the design is in `docs/ARCHITECTURE.md`; every change goes into
 `docs/CHANGELOG.md`.

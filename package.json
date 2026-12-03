@@ -1,7 +1,7 @@
 {
   "name": "volante-kit",
   "version": "0.6.1",
-  "description": "Task-queue skills for Claude Code (spec-prep, spec-batch, spec-run), generated into every repo from one core and a closed per-project config.",
+  "description": "A mini software factory loop for Claude Code: task-queue skills (spec-prep, spec-batch, spec-run) generated into every repo from one core and a closed per-project config.",
   "type": "module",
   "license": "MIT",
   "author": "Marcin Milewicz",
@@ -26,6 +26,7 @@
   "scripts": {
     "test": "node --test 'test/*.test.mjs'",
     "prepublishOnly": "npm test",
+    "e2e": "node scripts/e2e.mjs",
     "docs": "bash scripts/docs-serve.sh",
     "docs:build": "bash scripts/docs-serve.sh build"
   },
