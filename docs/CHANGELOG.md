@@ -3,8 +3,19 @@
 The version is in `package.json`. Every change to the core, the schema or the format has an entry here; a queue
 format change bumps `format` and describes the migration.
 
-## Unreleased
+## 0.6.2 - 2026-12-03
 
+- **The headless loop: no stdin wait, and a clear stop in an untrusted directory** (kit 0.6.2: `sync` the repos).
+  `claude -p` gets `</dev/null`, so it no longer waits 3 s for stdin in every run and its warning leaves the log.
+  Claude Code ignores the `permissions.allow` of `.claude/settings.json` in a directory the user has not trusted, so
+  on a new clone a run cannot commit; when a run made no commit and its log says so, the loop stops with what to do
+  (open `claude` in the repo once and accept the trust dialog) instead of going on. The README and the website say
+  it next to the headless permissions. Found by the first real end-to-end run.
+- **`npm run e2e`: the kit end to end with the real Claude Code** (`scripts/e2e.mjs`, not in the package and not in
+  `npm test` - it costs tokens). Installs the packed kit (or `--from-npm [version]`) into an empty directory and
+  goes through the README on a new Node repo: `init`, `diff`, `sync`, `check`, `/spec-prep` on a plan, the headless
+  loop, the user closing a decision, `/spec-batch`; then checks that every task is done with its own commit, the gates
+  green, the repo's tests pass, the code does what the plan says, and `check`, `lint` and `git status` are clean.
 - **Claude Code only, in words too.** The README, the architecture, the website, the `init` hint and the `paths.skills`
   description name no other agent: the batch, the headless loop and the dashboard are Claude Code, and `.agents/skills`
   is just a place a repo may keep its skills (linked for Claude Code). The kit stays 0.6.1: nothing it generates changes.

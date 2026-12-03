@@ -13,9 +13,15 @@ import { readQueue } from '../core/skills/spec-prep/queue.mjs';
 // is logged.
 const STUB = `#!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, fstatSync, writeFileSync } from 'node:fs';
 const prompt = process.argv[process.argv.indexOf('-p') + 1];
 appendFileSync(process.env.STUB_LOG, prompt + '\\n');
+if (fstatSync(0).isFIFO()) appendFileSync(process.env.STUB_LOG, 'STDIN IS A PIPE\\n');
+if (process.env.STUB_UNTRUSTED) {
+  console.log('Ignoring 3 permissions.allow entries from .claude/settings.json: this workspace has not been trusted.');
+  console.log('I could not commit: git commit needs an approval.');
+  process.exit(0);
+}
 const id = prompt.match(/task (T[0-9]+-[A-Za-z0-9]+)/)[1];
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 const tool = '.claude/skills/spec-prep/queue.mjs';
@@ -27,7 +33,7 @@ git('commit', '-q', '-m', \`feat: \${file} (\${id})\`, '--', file, 'docs/specs/d
 console.log('Queue: demo\\nCommit: x\\nStatus: ' + id + ' done\\nDerived: none');
 `;
 
-function loopRepo(mode, tasks = [['T01-01', '01-a.md', []], ['T01-02', '01-a.md', []], ['T02-01', '02-b.md', []]]) {
+function loopRepo(mode, tasks = [['T01-01', '01-a.md', []], ['T01-02', '01-a.md', []], ['T02-01', '02-b.md', []]], extraEnv = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'vk-loop-'));
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
   git('init', '-q');
@@ -58,7 +64,7 @@ function loopRepo(mode, tasks = [['T01-01', '01-a.md', []], ['T01-02', '01-a.md'
     spawnSync('bash', ['.claude/skills/spec-run/spec-run-loop.sh', 'demo', ...args], {
       cwd: repo,
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_LOG: join(repo, 'prompts.log'), TMPDIR: mkdtempSync(join(tmpdir(), 'vk-logs-')) },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_LOG: join(repo, 'prompts.log'), TMPDIR: mkdtempSync(join(tmpdir(), 'vk-logs-')), ...extraEnv },
     });
   return { repo, git, dir, run };
 }
@@ -125,4 +131,20 @@ test('headless loop: after a red gate only fix tasks run, even when a ready task
 test('headless loop: the limit must be a number', () => {
   const { run } = loopRepo('run');
   assert.equal(run('ten').status, 2);
+});
+
+test('headless loop: claude gets no stdin to wait for', () => {
+  const { repo, run } = loopRepo('task');
+  assert.equal(run('1').status, 0);
+  assert.doesNotMatch(readFileSync(join(repo, 'prompts.log'), 'utf8'), /STDIN IS A PIPE/);
+});
+
+test('headless loop: a run in an untrusted directory stops the loop with what to do', () => {
+  const { repo, run, git } = loopRepo('run', undefined, { STUB_UNTRUSTED: '1' });
+  const head = git('rev-parse', 'HEAD');
+  const result = run();
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /not trusted.*\n.*accept the trust dialog/);
+  assert.equal(readFileSync(join(repo, 'prompts.log'), 'utf8').trim().split('\n').length, 1, 'one run, not one per task');
+  assert.equal(git('rev-parse', 'HEAD'), head);
 });

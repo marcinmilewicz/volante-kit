@@ -10,14 +10,15 @@
 #
 # Permissions: `claude -p` cannot ask for approval, and `--permission-mode acceptEdits` approves only file edits.
 # Allow the Bash commands a run needs (git add/commit/status/log/show/rev-parse/cat-file, node, the gate commands)
-# in the project's .claude/settings.json - otherwise a run cannot commit or verify.
+# in the project's .claude/settings.json - otherwise a run cannot commit or verify. Claude Code reads those rules only
+# in a trusted directory: open `claude` in the repo once and accept the trust dialog (a new clone or machine too).
 #
 # The loop stops when:
 #   - the queue validator reports an error (checked before every run),
 #   - no task is ready (`queue.mjs next` prints nothing) or the run limit is reached,
 #   - a run did not change state.yaml (an interrupted run),
 #   - an `uncommitted` status appeared (commit rejected - needs a human),
-#   - `claude` exited with an error.
+#   - `claude` exited with an error, or ignored the permissions of an untrusted directory.
 #
 # A run makes one commit; the loop records its hash in state.yaml (`queue.mjs set ... commit=`), and the change rides
 # along with the next task commit or the gate run{{#if queue.committed}}, or is committed when the loop ends{{/if}}.
@@ -195,8 +196,13 @@ while :; do
   log="$logs/$(date +%Y%m%d-%H%M%S)-$id.log"
   echo "Run $id ($kind) -> $log"
 
-  if ! claude -p "$prompt" --permission-mode acceptEdits >"$log" 2>&1; then
+  if ! claude -p "$prompt" --permission-mode acceptEdits </dev/null >"$log" 2>&1; then
     echo "Stop: claude exited with an error, see $log" >&2
+    exit 1
+  fi
+  if [ "$(git rev-parse HEAD)" = "$head_before" ] && grep -q 'has not been trusted' "$log"; then
+    echo "Stop: Claude Code ignored .claude/settings.json - this directory is not trusted, so the run could not commit." >&2
+    echo "Open \`claude\` in $root once, accept the trust dialog, then run the loop again. See $log" >&2
     exit 1
   fi
   tail -n 5 "$log"

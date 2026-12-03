@@ -40,12 +40,12 @@ The generated skills are committed in each project, so using them needs nothing 
 only to create or update the copies (`init`, `sync`, `check`, `migrate`). It is on npm and has no dependencies:
 
 ```sh
-npx volante-kit@0.6.1 init           # nothing to install: npx fetches it once and caches it
+npx volante-kit@0.6.2 init           # nothing to install: npx fetches it once and caches it
 npm install -g volante-kit           # or put `volante-kit` on your PATH
 volante-kit --version
 ```
 
-Pin the version with `npx` (`volante-kit@0.6.1`) - every machine then generates the same copies, and `check` does not
+Pin the version with `npx` (`volante-kit@0.6.2`) - every machine then generates the same copies, and `check` does not
 see a newer kit than the one in `kit.lock`. Update a global install with `npm install -g volante-kit@latest`.
 
 To change the kit itself, work from a clone: `cd ~/dev/volante-kit && npm link` puts the clone's `volante-kit` on
@@ -59,7 +59,7 @@ volante-kit init      # writes .volante-kit/config.json (+ an empty addendum.md)
 $EDITOR .volante-kit/config.json
 volante-kit diff      # what sync would create or change - writes nothing
 volante-kit sync      # generates the skills and kit.lock
-git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.6.1"
+git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.6.2"
 ```
 
 `init` detects:
@@ -270,7 +270,7 @@ npm run e2e                                           # the real Claude Code end
 empty directory, makes a small Node repo, runs `init`, `diff`, `sync` and `check`, `/spec-prep` on a plan, the
 headless loop, closes the decision the plan asks for and runs `/spec-batch` on the rest. It passes when every task is
 done with its own commit, the gates are green, the repo's tests pass, the code does what the plan says and `check`,
-`lint` and `git status` are clean. About 10 minutes and a few dollars with opus; `--model sonnet` is cheaper,
+`lint` and `git status` are clean. A few minutes and about $1-2 with opus; `--model sonnet` is cheaper,
 `--from-npm [version]` tests a published kit, `--keep` leaves the repo and the logs. Run it before a release that
 changes `core/`.
 
