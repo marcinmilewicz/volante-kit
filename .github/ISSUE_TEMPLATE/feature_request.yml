@@ -1,0 +1,33 @@
+name: Feature request
+description: A change to the loop, the CLI, the queue format or the dashboard.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Where
+      options:
+        - volante-kit (the CLI)
+        - volante-kit-ui (the dashboard)
+        - The generated skills (spec-prep, spec-batch, spec-run, the headless loop)
+        - The queue format (state.yaml, specs)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you were doing, and what got in the way. A real case beats a general one.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would change
+      description: A per-repo setting? Then which `.volante-kit/config.json` key, and what it would do.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
