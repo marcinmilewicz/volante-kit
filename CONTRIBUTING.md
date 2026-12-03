@@ -18,8 +18,21 @@ cd ui && npm install
 npm run typecheck && npm test             # the dashboard
 ```
 
-`npm run e2e` runs the kit end to end with the real Claude Code on a fresh repo. It costs tokens and is not part of
-`npm test`; run it when you change what a skill tells the agent to do.
+To use your clone instead of the npm package: `npm link` in the root puts the clone's `volante-kit` on your PATH (a
+symlink; `git pull` updates it), and `cd ui && npm install && npm run build && npm link` does the same for
+`volante-kit-ui`.
+
+### The end-to-end run
+
+`npm run e2e` (`scripts/e2e.mjs`) goes through the README with the real `claude`: it installs the packed kit into an
+empty directory, makes a small Node repo, runs `init`, `diff`, `sync` and `check`, `/spec-prep` on a plan, the
+headless loop, closes the decision the plan asks for and runs `/spec-batch` on the rest. It passes when every task is
+done with its own commit, the gates are green, the repo's tests pass, the code does what the plan says and `check`,
+`lint` and `git status` are clean.
+
+It costs tokens and is not part of `npm test`: a few minutes and about $1-2 with opus; `--model sonnet` is cheaper,
+`--from-npm [version]` tests a published kit, `--keep` leaves the repo and the logs. Run it when you change what a
+skill tells the agent to do, and before a release that changes `core/`.
 
 To see what a core change does to a real repo, without touching it: `node bin/volante-kit.mjs diff <repo>` (or
 `render <config.json> <dir>` into an empty directory).
@@ -48,10 +61,37 @@ One change per pull request, with its tests and an entry in [docs/CHANGELOG.md](
 version: what changed for a user, and whether repos need a `volante-kit sync`. The pull request template has the
 checklist.
 
+## The website
+
+`docs/` is also a Jekyll site for GitHub Pages (Settings > Pages: deploy from a branch, `main`, `/docs`): the landing
+page `docs/index.html` and the documents of `docs/` as pages. `npm run docs` serves it at
+`http://localhost:4000/volante-kit/` with the GitHub Pages gems in Docker (no Ruby needed); `npm run docs:build`
+writes `docs/_site` once. A release bumps `kit_version` in `docs/_config.yml` with `package.json` (a test checks it).
+
+The site's dashboard section is the real dashboard on sample data, built into `docs/demo/`. After a change to `ui/`,
+refresh it with `cd ui && npm run demo`: it makes three sample repos in a temp directory, records what the server
+sends for them (`ui/demo/fixture.json`) and builds the app in its demo mode (`src/demo.ts`, absent from the normal
+build). `npm run demo:build` rebuilds from the recorded fixture only.
+
 ## Releases
 
 Maintainers release: a version bump in `package.json` (and `ui/package.json` for the dashboard), the CHANGELOG entry
 dated, a tag, `npm publish`. Contributors do not bump versions or publish.
+
+The kit first - the dashboard depends on the kit of the same version:
+
+```sh
+npm publish                       # in the root: runs npm test first; the files are those of "files" in package.json
+cd ui && npm run package          # typecheck, tests, the publishable package in ui/pkg/, then the smoke test
+npm publish ./pkg                 # the ./ matters: `pkg` alone is a package name, `ui/pkg` a GitHub repo
+```
+
+The smoke test (`npm run smoke` in `ui/`, also the last step of `npm run package`) installs both packages from their
+tarballs into an empty directory, as a user gets them, and runs `init`, `sync`, `check` and `lint` on a new repo with a
+queue, then the dashboard: its app, the queue read through the kit, and closing a user task. It runs in a temporary
+directory with its own `HOME`; `--keep` leaves the directory for a look. Run the kit's `npm test` and `npm run package`
+on the lowest Node of `engines` (22) before a release too. A version on npm cannot be published again: bump it (and
+`docs/CHANGELOG.md`) for every release.
 
 ## License
 
