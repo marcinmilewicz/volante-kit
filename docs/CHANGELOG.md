@@ -3,6 +3,12 @@
 The version is in `package.json`. Every change to the core, the schema or the format has an entry here; a queue
 format change bumps `format` and describes the migration.
 
+## Unreleased
+
+- **npm links to the repo and the website.** Both packages (`volante-kit`, and `volante-kit-ui` through
+  `ui/scripts/package.mjs`) gain `homepage`, `repository` and `bugs`, so their npm pages link to GitHub, the website
+  and the issues. Nothing the kit generates changes; npm shows it from the next release of each package.
+
 ## 0.6.2 - 2026-12-03
 
 - **The headless loop: no stdin wait, and a clear stop in an untrusted directory** (kit 0.6.2: `sync` the repos).

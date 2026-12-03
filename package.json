@@ -5,6 +5,14 @@
   "type": "module",
   "license": "MIT",
   "author": "Marcin Milewicz",
+  "homepage": "https://marcinmilewicz.github.io/volante-kit/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marcinmilewicz/volante-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/marcinmilewicz/volante-kit/issues"
+  },
   "bin": {
     "volante-kit": "bin/volante-kit.mjs"
   },
