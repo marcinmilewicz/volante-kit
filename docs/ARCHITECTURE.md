@@ -1,6 +1,6 @@
 # volante-kit - architecture
 
-Kit version: 0.6.2. Queue format: 3 (`docs/FORMAT.md`).
+Kit version: 0.8.0. Queue format: 3 (`docs/FORMAT.md`).
 
 ## 1. Goal
 

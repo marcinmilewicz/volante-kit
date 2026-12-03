@@ -3,11 +3,24 @@
 The version is in `package.json`. Every change to the core, the schema or the format has an entry here; a queue
 format change bumps `format` and describes the migration.
 
-## Unreleased
+## 0.8.0 - 2026-12-03
+
+The launch release: `volante-kit` and `volante-kit-ui` both 0.8.0, the dashboard on the kit of the same version.
+Nothing in the queue format or the generated skills changes except the version in their header, so `sync` your
+repos when convenient (`check` reports them as older until then).
 
 - **npm links to the repo and the website.** Both packages (`volante-kit`, and `volante-kit-ui` through
   `ui/scripts/package.mjs`) gain `homepage`, `repository` and `bugs`, so their npm pages link to GitHub, the website
-  and the issues. Nothing the kit generates changes; npm shows it from the next release of each package.
+  and the issues.
+- **The CLI says what it is.** `volante-kit` without a command starts with the kit's one-line pitch: a deterministic
+  software factory loop for Claude Code.
+- **CI.** GitHub Actions runs the kit's tests and the dashboard's typecheck, tests and build on Linux and macOS, Node
+  22 and 24, for every push to `main` and every pull request.
+- **For contributors.** `CONTRIBUTING.md`, `SECURITY.md` (private reporting through GitHub, and what is in scope:
+  the dashboard's host, token and Origin checks, the headless loop, where the CLI writes), issue forms for bugs and
+  ideas, and a pull request checklist.
+- **The README** opens with the logo, badges, a two-line quick start and a GIF of an agent at work in the dashboard.
+- **Dashboard test fix:** the `--allow-host` test sent a body with a GET, which the server read as the next request.
 
 ## 0.6.2 - 2026-12-03
 

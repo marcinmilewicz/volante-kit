@@ -33,12 +33,9 @@ npx volante-kit-ui --open   # the dashboard over all your queues
 
 <p align="center">
   <a href="https://marcinmilewicz.github.io/volante-kit/demo/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/dashboard-dark.png">
-      <img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/dashboard-light.png" alt="The volante-kit dashboard: three projects, two agents working, tasks waiting for you" width="880">
-    </picture>
+    <img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/dashboard-demo.gif" alt="The volante-kit dashboard: an agent works through a task live - the queue, the task drawer and the live log update as it goes" width="880">
   </a>
-  <br><sub>The dashboard with sample data - <a href="https://marcinmilewicz.github.io/volante-kit/demo/">try the live demo</a>.</sub>
+  <br><sub>An agent at work, live in the dashboard (sample data) - <a href="https://marcinmilewicz.github.io/volante-kit/demo/">try the live demo</a>.</sub>
 </p>
 
 **How it works.** A plan becomes a queue of small tasks; each one is built by a fresh subagent, committed, and checked
@@ -81,12 +78,12 @@ The generated skills are committed in each project, so using them needs nothing 
 only to create or update the copies (`init`, `sync`, `check`, `migrate`). It is on npm and has no dependencies:
 
 ```sh
-npx volante-kit@0.6.2 init           # nothing to install: npx fetches it once and caches it
+npx volante-kit@0.8.0 init           # nothing to install: npx fetches it once and caches it
 npm install -g volante-kit           # or put `volante-kit` on your PATH
 volante-kit --version
 ```
 
-Pin the version with `npx` (`volante-kit@0.6.2`) - every machine then generates the same copies, and `check` does not
+Pin the version with `npx` (`volante-kit@0.8.0`) - every machine then generates the same copies, and `check` does not
 see a newer kit than the one in `kit.lock`. Update a global install with `npm install -g volante-kit@latest`.
 
 To change the kit itself, work from a clone: `cd ~/dev/volante-kit && npm link` puts the clone's `volante-kit` on
@@ -100,7 +97,7 @@ volante-kit init      # writes .volante-kit/config.json (+ an empty addendum.md)
 $EDITOR .volante-kit/config.json
 volante-kit diff      # what sync would create or change - writes nothing
 volante-kit sync      # generates the skills and kit.lock
-git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.6.2"
+git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.8.0"
 ```
 
 `init` detects:

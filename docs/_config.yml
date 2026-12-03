@@ -21,7 +21,7 @@ locale: en-US
 
 # The kit release the landing page tells people to pin (`npx volante-kit@<version> init`).
 # Kept equal to package.json "version" by test/site.test.mjs.
-kit_version: 0.6.2
+kit_version: 0.8.0
 
 author:
   name: Marcin Milewicz

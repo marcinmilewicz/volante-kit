@@ -1,6 +1,6 @@
 {
   "name": "volante-kit",
-  "version": "0.6.2",
+  "version": "0.8.0",
   "description": "A deterministic software factory loop for Claude Code - same steps, same queue, same gates in every repo; one dashboard across your machines.",
   "type": "module",
   "license": "MIT",

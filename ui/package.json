@@ -1,6 +1,6 @@
 {
   "name": "volante-kit-ui",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "One dashboard over the volante-kit software factory loop of all your repos and machines: queues, what waits for you, gates and a live log of Claude Code agents.",
   "homepage": "https://marcinmilewicz.github.io/volante-kit/",
   "repository": {
