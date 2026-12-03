@@ -6,8 +6,12 @@
 
 title: volante-kit
 description: >-
-  Task-queue skills for coding agents - spec-prep, spec-batch and spec-run - generated into every repo
+  Task-queue skills for Claude Code - spec-prep, spec-batch and spec-run - generated into every repo
   from one core and a closed per-project config.
+# The link preview is a large card (og:image, set for every page in `defaults`); its source is
+# scripts/og-card.html.
+twitter:
+  card: summary_large_image
 tagline: one core, every repo
 url: https://marcinmilewicz.github.io
 baseurl: /volante-kit
@@ -47,6 +51,7 @@ defaults:
       path: ""
     values:
       layout: doc
+      image: /assets/og.png
 
 exclude:
   - Gemfile

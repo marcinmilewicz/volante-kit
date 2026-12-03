@@ -1,7 +1,7 @@
 {
   "name": "volante-kit",
   "version": "0.6.1",
-  "description": "Task-queue skills for coding agents (spec-prep, spec-batch, spec-run), generated into every repo from one core and a closed per-project config.",
+  "description": "Task-queue skills for Claude Code (spec-prep, spec-batch, spec-run), generated into every repo from one core and a closed per-project config.",
   "type": "module",
   "license": "MIT",
   "author": "Marcin Milewicz",
