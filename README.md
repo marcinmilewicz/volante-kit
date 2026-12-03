@@ -12,6 +12,12 @@ fresh subagent, committed, and checked by your gates - red ones come back as fix
 - **`spec-run`** does exactly one task in one context: load only that task, do it, record the state, commit,
   stop. It also runs by hand or headless (`spec-run-loop.sh`, one `claude -p` per task, the gates at the end).
 
+Why a loop and not a prompt:
+
+- **Deterministic loop** - the same steps every run, the queue as the only memory, nothing left to the agent's mood.
+- **Every repo** - one core, generated into each project; `check` catches a hand edit.
+- **Every machine** - one dashboard follows the laptop and the homelab, over Tailscale or SSH.
+
 The kit itself is a zero-dependency Node CLI. It renders the skills from `core/` with each repo's
 `.volante-kit/config.json`, writes them into the repo, and records their hashes, so a hand edit of a copy is
 caught. Made for Claude Code (`.claude/skills`, `.claude/agents`).
