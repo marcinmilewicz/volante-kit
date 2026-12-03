@@ -757,7 +757,8 @@ describe('http', () => {
           resolve(res.statusCode ?? 0);
         })
           .on('error', reject)
-          .end('{}');
+          // A body only with the POST: a GET body without a length would be read as the next request.
+          .end(method === 'POST' ? '{}' : undefined);
       });
     try {
       await app.ready;
