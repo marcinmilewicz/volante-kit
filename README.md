@@ -43,6 +43,10 @@ npx volante-kit-ui --open   # the dashboard over all your queues
 by your gates - red ones come back as fix tasks. The same loop in every repo (one core, generated into each), and one
 dashboard over all of them, even on your other machines.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/readme/how-it-works.png" alt="One run, end to end: spec-prep turns plan.md into state.yaml, the only memory; spec-batch hands each task to a fresh spec-run subagent, then runs the gates once; a red gate becomes a fix task" width="580">
+</p>
+
 - **`spec-prep`** turns a plan, a spec or a conversation into a queue: specs `NN-*.md` split into small tasks,
   plus `state.yaml`, the state of the queue and the only memory between runs.
 - **`spec-batch`** works through a queue like a production line: every task goes to a fresh `spec-run` subagent
@@ -50,6 +54,12 @@ dashboard over all of them, even on your other machines.
   the repo has) run **once at the end of the run**. A red gate becomes a `fix` task for the task that caused it.
 - **`spec-run`** does exactly one task in one context: load only that task, do it, record the state, commit,
   stop. It also runs by hand or headless (`spec-run-loop.sh`, one `claude -p` per task, the gates at the end).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/readme/term-spec-batch.png" alt="/spec-batch auth 8 in Claude Code: four tasks accepted from spec-run subagents, one check waiting for you, the gates red on one test, a fix task, the gates green, and a report" width="880">
+  <br><sub>One <code>/spec-batch</code> run: tasks go to subagents one by one, the gates run once, a red gate becomes a fix task.
+  An illustration of a session, not real output.</sub>
+</p>
 
 Why a loop and not a prompt:
 
@@ -130,6 +140,24 @@ In Claude Code, inside the project:
 | `/spec-batch` | lists the queues with their ready and waiting tasks, and asks which to run |
 | `/spec-run auth` or `/spec-run auth T01-03` | one task in the current session |
 | `bash .claude/skills/spec-run/spec-run-loop.sh auth 5` | headless: one `claude -p` per task, then the gates and the repair rounds |
+
+<details>
+<summary><strong>What each command looks like in a session</strong> (illustrations, not real output)</summary>
+<br>
+
+`/spec-prep` - a plan becomes specs, tasks and `state.yaml`:
+
+<img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/readme/term-spec-prep.png" alt="/spec-prep auth docs/plan-auth.md: three specs with 4, 3 and 2 tasks, one check waiting for you, state.yaml with 10 tasks and the next one" width="880">
+
+`/spec-run` - one task in one context: tests, state, commit, stop:
+
+<img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/readme/term-spec-run.png" alt="/spec-run auth T01-03: reads only the files of the task, writes 4 passing tests, marks T01-03 done in state.yaml and commits it" width="880">
+
+Headless loop - one `claude -p` per task, then the gates:
+
+<img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/readme/term-headless.png" alt="spec-run-loop.sh auth 3: three tasks, each done by its own claude -p and committed, then the gates green at the last commit" width="880">
+
+</details>
 
 A queue directory looks like this (format: `docs/FORMAT.md`):
 
