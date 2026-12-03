@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/marcinmilewicz/volante-kit/actions/workflows/ci.yml"><img src="https://github.com/marcinmilewicz/volante-kit/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://www.npmjs.com/package/volante-kit"><img src="https://img.shields.io/npm/v/volante-kit?label=volante-kit&color=4f5bd5" alt="volante-kit on npm"></a>
   <a href="https://www.npmjs.com/package/volante-kit-ui"><img src="https://img.shields.io/npm/v/volante-kit-ui?label=volante-kit-ui&color=4f5bd5" alt="volante-kit-ui on npm"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4f5bd5" alt="MIT license"></a>
