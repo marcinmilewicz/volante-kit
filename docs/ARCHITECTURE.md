@@ -6,7 +6,7 @@ Kit version: 0.6.1. Queue format: 3 (`docs/FORMAT.md`).
 
 One copy of the task-queue skills (`spec-prep`, `spec-batch`, `spec-run`) for every repo and every machine. An
 improvement found while working in one repo goes into the kit and reaches the others through `sync`. The kit
-depends on no orchestrator: it works in a plain Claude Code session (and in Codex, through `.agents/skills`).
+depends on no orchestrator: it works in a plain Claude Code session.
 
 ## 2. Principles
 
@@ -179,7 +179,7 @@ changes simple fields without hand-editing; the canonical layout keeps diffs sta
 ## 6. Distribution and many machines
 
 - **Consumption**: the copies are committed in each project repo, so a new machine only needs `git pull` of the
-  project - nothing to install to *use* the skills. Codex reads them from `.agents/skills`.
+  project - nothing to install to *use* the skills.
 - **Producing copies** (`init`, `sync`, `check`, `migrate`) needs the kit: `npx volante-kit@X.Y.Z` from npm (a
   `bin`, no dependencies), `npm install -g volante-kit`, or a clone plus `npm link` to change the kit.
 - **The dashboard** is its own npm package, `volante-kit-ui`, with one dependency: `volante-kit` of the same release.
@@ -200,7 +200,7 @@ A Claude Code plugin or `~/.claude/skills` would share one static text across re
 difference (queue location, commit rules, verification commands, local vs committed queue) would have to be
 prose branches the model reads at runtime ("if the queue is committed, ..."). Generated copies contain only
 the branch that applies, with real paths and commands, and they travel with the repo: any clone on any
-machine, any agent (Claude Code or Codex), and a reviewer sees exactly what the agent sees. The cost is a
+machine, and a reviewer sees exactly what the agent sees. The cost is a
 `sync` per repo after a kit change, which `check` makes visible.
 
 There is deliberately **no global (per-user) config**: the copies must be reproducible from what is committed
@@ -225,6 +225,6 @@ in the repo, otherwise `check` would fail on another machine. Shared defaults li
    line, and a gate that is red without a suspect is reported, not "fixed".
 6. **Plugin channel** - the same `core/` could also ship as a Claude Code plugin (`.claude-plugin/`) for repos
    that cannot hold copies (e.g. a public repo with `.claude/` ignored). Skills would then be namespaced
-   (`/volante-kit:spec-run`) and Codex would not see them.
+   (`/volante-kit:spec-run`).
 7. **The headless loop and permissions** - `spec-run-loop.sh` runs `claude -p --permission-mode acceptEdits`,
    which approves edits only; the project must allow the Bash commands a run needs (git, node, the gates).

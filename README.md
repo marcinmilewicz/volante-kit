@@ -12,7 +12,7 @@ Task-queue skills for coding agents, kept in one place and generated into every 
 
 The kit itself is a zero-dependency Node CLI. It renders the skills from `core/` with each repo's
 `.volante-kit/config.json`, writes them into the repo, and records their hashes, so a hand edit of a copy is
-caught. Works with Claude Code (`.claude/skills`, `.claude/agents`) and Codex (`.agents/skills`).
+caught. Made for Claude Code (`.claude/skills`, `.claude/agents`).
 
 ```
 volante-kit/core/*.tmpl  +  <repo>/.volante-kit/config.json (+ addendum.md)
@@ -23,7 +23,7 @@ volante-kit/core/*.tmpl  +  <repo>/.volante-kit/config.json (+ addendum.md)
 <repo>/.volante-kit/kit.lock                    kit version + hashes of the copies
 ```
 
-Requirements: Node 22 or newer, git, and Claude Code (or Codex), on Linux or macOS. Windows is not supported: the
+Requirements: Node 22 or newer, git, and Claude Code, on Linux or macOS. Windows is not supported: the
 headless loop is a bash script and nothing is tested there (WSL is Linux and works).
 
 ## 1. Install the CLI on your machine
@@ -56,7 +56,7 @@ git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.6.1"
 
 `init` detects:
 
-- `paths.skills`: `.agents/skills` if it exists (shared with Codex - link it for Claude Code with
+- `paths.skills`: `.agents/skills` if the repo keeps its skills there (link it for Claude Code with
   `ln -s ../.agents/skills .claude/skills`), otherwise `.claude/skills`,
 - `rules_file`: `AGENTS.md`, or `CLAUDE.md` when only that exists,
 - `verify.gates` for the repo's stack: Node (`typecheck`/`lint`/`test` scripts in the repo's package manager,

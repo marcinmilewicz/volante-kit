@@ -5,6 +5,9 @@ format change bumps `format` and describes the migration.
 
 ## Unreleased
 
+- **Claude Code only, in words too.** The README, the architecture, the website, the `init` hint and the `paths.skills`
+  description name no other agent: the batch, the headless loop and the dashboard are Claude Code, and `.agents/skills`
+  is just a place a repo may keep its skills (linked for Claude Code). The kit stays 0.6.1: nothing it generates changes.
 - **On npm, under the MIT license.** `npx volante-kit init` (or `npm install -g volante-kit`) works on any machine
   with Node 22, no clone needed; `prepublishOnly` runs the tests. The package gains `exports` - `volante-kit/queue`
   (`core/skills/spec-prep/queue.mjs`) and `volante-kit/config` (`lib/config.mjs`), the API of the dashboard package.

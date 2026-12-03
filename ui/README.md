@@ -372,6 +372,5 @@ the build - add it to the kit's `exports` first.
    `queue.mjs lint`, start `gates.mjs` and stream its output. Needs a CSRF token on top of the localhost check.
 2. **Start and stop the headless loop** (`spec-run-loop.sh <queue> <n>`) from the queue view, with its output live.
 3. **More notifications**: a gate turning red, the headless loop stopping, a run that exceeds its usual time.
-4. **Codex transcripts** (`~/.codex/sessions`) next to Claude Code's and opencode's.
-5. **History**: task timelines from `git log -p state.yaml` (when each task moved), gate durations, time per task
+4. **History**: task timelines from `git log -p state.yaml` (when each task moved), gate durations, time per task
    kind and per spec.

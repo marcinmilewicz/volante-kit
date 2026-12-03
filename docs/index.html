@@ -1,6 +1,6 @@
 ---
 layout: default
-description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plans become queues of small tasks, every task runs in a fresh subagent, the gates run once per run. One core, generated into every repo."
+description: "spec-prep, spec-batch and spec-run for Claude Code: plans become queues of small tasks, every task runs in a fresh subagent, the gates run once per run. One core, generated into every repo."
 ---
 {%- assign v = site.kit_version -%}
 
@@ -21,7 +21,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
       <a class="btn btn-ghost" href="{{ site.links.github }}">View on GitHub <span aria-hidden="true">→</span></a>
     </div>
   </div>
-  <p class="note">Node 22+ · Claude Code &amp; Codex · zero dependencies · MIT</p>
+  <p class="note">Node 22+ · Claude Code · zero dependencies · MIT</p>
   <a class="scroll-hint" href="#dashboard" aria-label="Scroll to the dashboard">scroll<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></a>
 </section>
 
@@ -154,7 +154,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
         <span class="step-no">step 1</span>
         <h3>Get the CLI</h3>
         <p>It is on npm and has no dependencies. Pin the version with <code>npx</code>: every machine then generates the same copies, and <code>check</code> never sees a newer kit than the one in <code>kit.lock</code>.</p>
-        <p class="req">Requires Node 22+, git, and Claude Code or Codex.</p>
+        <p class="req">Requires Node 22+, git, and Claude Code.</p>
       </div>
       <div class="win">
         <div class="win-bar"><span class="win-title">~</span></div>
@@ -188,7 +188,7 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
   <div class="notes">
     <p><strong>already have spec-* skills?</strong><code>sync</code> stops instead of overwriting them. Move what is worth keeping into the addendum, then <code>volante-kit sync --adopt</code>.</p>
     <p><strong>pre-commit hook</strong>Run <code>volante-kit check</code> there: it fails when someone edited a generated copy or changed <code>.volante-kit/</code> without <code>sync</code>.</p>
-    <p><strong>Codex too</strong>With an <code>.agents/skills</code> directory the copies go there, shared with Codex; link it for Claude Code with <code>ln -s ../.agents/skills .claude/skills</code>.</p>
+    <p><strong>skills elsewhere?</strong>If the repo keeps its skills in <code>.agents/skills</code>, the copies go there; link it for Claude Code with <code>ln -s ../.agents/skills .claude/skills</code>.</p>
   </div>
 
   <details class="extra">

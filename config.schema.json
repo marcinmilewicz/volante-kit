@@ -86,7 +86,7 @@
           "type": "string",
           "default": ".claude/skills",
           "pattern": "^(?!.*\\.\\.)[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
-          "description": "Where the generated skills go. .claude/skills for Claude Code; .agents/skills (with a .claude/skills symlink) to share them with Codex."
+          "description": "Where the generated skills go: .claude/skills, or .agents/skills with a .claude/skills symlink for Claude Code."
         },
         "agents": {
           "type": "string",

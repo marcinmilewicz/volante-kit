@@ -81,7 +81,7 @@ function cmdInit(args) {
   const shown = positional(args)[0] ?? '.';
   const hints = [];
   if (config.paths.skills === '.agents/skills' && !existsSync(join(repo, '.claude', 'skills'))) {
-    hints.push('Skills go to .agents/skills (shared with Codex). For Claude Code add a link: ln -s ../.agents/skills .claude/skills');
+    hints.push('Skills go to .agents/skills. For Claude Code add a link: ln -s ../.agents/skills .claude/skills');
   }
   if (config.verify.gates.length) {
     hints.push(`Gates (run once at the end of a spec-batch run): ${config.verify.gates.map((g) => `${g.name} = ${g.run}`).join('; ')}`);

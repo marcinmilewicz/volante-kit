@@ -83,7 +83,7 @@ const manifest = {
   bin: ui.bin,
   engines: ui.engines,
   dependencies: { [kit.name]: kit.version },
-  keywords: ['volante-kit', 'dashboard', 'claude-code', 'codex', 'task-queue'],
+  keywords: ['volante-kit', 'dashboard', 'claude-code', 'task-queue'],
 };
 writeFileSync(join(PKG, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
