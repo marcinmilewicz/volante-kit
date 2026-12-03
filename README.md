@@ -1,7 +1,8 @@
 # volante-kit
 
-A mini software factory loop for Claude Code: task-queue skills kept in one place and generated into every repo that
-uses them.
+**A deterministic software factory loop for Claude Code.** A plan becomes a queue of small tasks; each one is built by a
+fresh subagent, committed, and checked by your gates - red ones come back as fix tasks. The same loop in every repo
+(one core, generated into each), and one dashboard over all of them, even on your other machines.
 
 - **`spec-prep`** turns a plan, a spec or a conversation into a queue: specs `NN-*.md` split into small tasks,
   plus `state.yaml`, the state of the queue and the only memory between runs.

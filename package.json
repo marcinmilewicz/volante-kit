@@ -1,7 +1,7 @@
 {
   "name": "volante-kit",
   "version": "0.6.1",
-  "description": "A mini software factory loop for Claude Code: task-queue skills (spec-prep, spec-batch, spec-run) generated into every repo from one core and a closed per-project config.",
+  "description": "A deterministic software factory loop for Claude Code - same steps, same queue, same gates in every repo; one dashboard across your machines.",
   "type": "module",
   "license": "MIT",
   "author": "Marcin Milewicz",
