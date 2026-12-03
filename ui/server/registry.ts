@@ -116,25 +116,33 @@ export function readWorkspaceFile(path: string | null, home = homedir()): { file
   }
   for (const entry of list('remotes')) {
     const { name, url } = (entry && typeof entry === 'object' ? entry : {}) as { name?: unknown; url?: unknown };
-    if (typeof name !== 'string' || !REMOTE_NAME.test(name)) {
-      errors.push(`${path}: a remote is {"name": "mac", "url": "https://..."} - the name in lower case letters, digits and -`);
+    const remote = checkRemote(name, url);
+    if (typeof remote === 'string') {
+      errors.push(`${path}: ${remote}`);
       continue;
     }
-    let parsed: URL | null = null;
-    try {
-      parsed = typeof url === 'string' ? new URL(url) : null;
-    } catch {}
-    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.pathname !== '/' || parsed.search || parsed.username) {
-      errors.push(`${path}: the url of remote "${name}" must be http(s)://host[:port] - the address of its dashboard`);
+    if (file.remotes.some((r) => r.name === remote.name)) {
+      errors.push(`${path}: remote "${remote.name}" is listed twice`);
       continue;
     }
-    if (file.remotes.some((r) => r.name === name)) {
-      errors.push(`${path}: remote "${name}" is listed twice`);
-      continue;
-    }
-    file.remotes.push({ name, url: parsed.origin });
+    file.remotes.push(remote);
   }
   return { file, errors, exists: true };
+}
+
+/** One entry of `remotes`: the remote with its url reduced to the origin, or what is wrong with it. */
+export function checkRemote(name: unknown, url: unknown): RemoteConfig | string {
+  if (typeof name !== 'string' || !REMOTE_NAME.test(name)) {
+    return 'a remote is {"name": "mac", "url": "https://..."} - the name in lower case letters, digits and -, at most 31';
+  }
+  let parsed: URL | null = null;
+  try {
+    parsed = typeof url === 'string' ? new URL(url) : null;
+  } catch {}
+  if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.pathname !== '/' || parsed.search || parsed.username) {
+    return `the url of remote "${name}" must be http(s)://host[:port] - the address of its dashboard`;
+  }
+  return { name, url: parsed.origin };
 }
 
 /** An exclude entry: a directory (and everything under it), or a glob with * (one segment) and ** (any depth). */

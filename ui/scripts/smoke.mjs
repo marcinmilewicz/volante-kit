@@ -1,9 +1,9 @@
-// npm run smoke: the two npm packages as a user gets them, before they are published. Packs the kit (the root) and
-// pkg/ (npm run package builds it), installs both tarballs into an empty directory, and with those installed bins:
-// init, sync, check and lint on a new git repo with a queue, then the dashboard - its app, the queue read through the
-// kit's exports, and closing a user task (a commit of state.yaml). Everything happens in a temporary directory, with
-// HOME pointing there too, so ~/.config, ~/.cache and ~/.claude of this machine are never read or written.
-// --keep leaves the directory for a look.
+// npm run smoke: the two npm packages as a user gets them, before they are published. Packs the kit (the root) and pkg/
+// (npm run package builds it), installs both tarballs into an empty directory, and with those installed bins: init,
+// sync, check and lint on a new git repo with a queue, then the dashboard - its app, the queue read through the kit's
+// exports, and closing a user task (a commit of state.yaml); `service install --dry-run` and `remote add`. Everything
+// happens in a temporary directory, with HOME pointing there too, so ~/.config, ~/.cache and ~/.claude of this machine
+// are never read or written. --keep leaves the directory for a look.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -82,6 +82,14 @@ tasks:
   run('git', ['commit', '-qm', 'init'], REPO);
   check(run(bin('volante-kit'), ['check'], REPO).startsWith('OK'), 'check is not OK');
   check(/0 with errors/.test(run(bin('volante-kit'), ['lint'], REPO)), 'lint found errors');
+
+  step = 'volante-kit-ui service and remote';
+  const dry = run(bin('volante-kit-ui'), ['service', 'install', '--dry-run'], REPO);
+  check(/ExecStart=|<key>ProgramArguments<\/key>/.test(dry) && dry.includes(join('node_modules', 'volante-kit-ui', 'bin')), `service install --dry-run:\n${dry}`);
+  run(bin('volante-kit-ui'), ['remote', 'add', 'other', 'http://127.0.0.1:9'], REPO);
+  const uiJson = join(HOME, '.config', 'volante-kit', 'ui.json');
+  check(JSON.parse(readFileSync(uiJson, 'utf8')).remotes?.[0]?.name === 'other', 'remote add wrote no ui.json');
+  rmSync(uiJson);
 
   step = 'volante-kit-ui';
   const port = await new Promise((done) => {

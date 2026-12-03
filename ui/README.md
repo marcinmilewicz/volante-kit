@@ -13,6 +13,9 @@ npx volante-kit-ui --open           # nothing to install; or: npm install -g vol
 or macOS (notifications through `notify-send`, `terminal-notifier` or `osascript`; Windows is not supported). The
 package has one dependency, `volante-kit` of the same release: the dashboard reads queues with the kit's own code.
 
+Always on, on your tailnet, and the projects of your other machines next to this one's: `volante-kit-ui service
+install --tailscale` - see *Step by step* below.
+
 From a clone of the kit (to change the dashboard) the server is TypeScript run by Node directly, nothing to compile:
 
 ```sh
@@ -104,61 +107,98 @@ On the laptop the dashboard must answer the name the other machine uses - over T
 `127.0.0.1`):
 
 ```sh
-tailscale serve --bg --https=4317 http://127.0.0.1:4317
-volante-kit-ui --allow-host my-mac.tail1234.ts.net      # best as a service, see below
+volante-kit-ui service install --tailscale              # both at once, as a service - see below
 ```
 
-### Always on (systemd)
+### Always on: a service
 
-A user service keeps one dashboard running over the repos of `ui.json`; `volante-kit-ui` started by hand in a repo
-then joins it. Install it globally first (`npm install -g volante-kit-ui`), then
-`~/.config/systemd/user/volante-kit-ui.service`:
+`service install` makes the dashboard a user service that starts with your session - systemd on Linux, a launchd agent
+on macOS - over the repos of `ui.json`. A `volante-kit-ui` started by hand in a repo then joins it.
 
-```ini
-[Unit]
-Description=volante-kit ui
-
-[Service]
-# A login shell, so node from nvm (or the like) is on PATH.
-# From a clone instead: exec node $HOME/dev/volante-kit/ui/bin/volante-kit-ui.mjs
-ExecStart=/usr/bin/zsh -lic 'exec volante-kit-ui'
-WorkingDirectory=%h
-Restart=on-failure
-RestartSec=10
-
-[Install]
-WantedBy=default.target
+```sh
+npm install -g volante-kit-ui                  # a service cannot point into the npx cache
+volante-kit-ui service install                 # writes the service, starts it, waits until it answers
+volante-kit-ui service install --tailscale     # the same, and on the tailnet (see the steps below)
+volante-kit-ui service status                  # the service, the dashboard, its tailnet address, ui.json, the log
+volante-kit-ui service uninstall [--tailscale] # stops and removes it (and its tailscale serve entry); ui.json stays
 ```
 
-`systemctl --user enable --now volante-kit-ui`, and `loginctl enable-linger $USER` to start it at boot rather than at
-the first login. After `npm install -g volante-kit-ui@latest` (or a `git pull` of the kit and `npm run build` here):
-`systemctl --user restart volante-kit-ui`.
+- It writes `~/.config/systemd/user/volante-kit-ui.service` (Linux) or
+  `~/Library/LaunchAgents/dev.volante-kit.ui.plist` (macOS), naming `node` and the launcher by absolute path - no
+  login shell, so zsh or bash does not matter - with the `PATH` of the install, so it finds git and the notifiers.
+- `--dry-run` prints the file and every command instead; start there to write the file by hand.
+- Other options go into the service: `--allow-host <name>`, `--port <n>` (default 4317), `--read-only`,
+  `--no-notify`.
+- **Run `service install` again** after a node upgrade (nvm: the file names that node) and after
+  `npm install -g volante-kit-ui@latest` - it rewrites the file and restarts the service.
+- Logs: `journalctl --user -u volante-kit-ui -f` on Linux, `~/Library/Logs/volante-kit-ui.log` on macOS.
+- Linux: the service starts at your login. On a machine you do not log into (a homelab, a server), also
+  `loginctl enable-linger $USER` - `service install` reminds you when it is off.
+- Without `ui.json` the service has no repos to show; `service install` says so.
 
-On macOS the same as a launchd agent, `~/Library/LaunchAgents/dev.volante-kit.ui.plist` (`YOUR-MAC` = the name from
-`tailscale status`):
+### Step by step: a Mac and a Linux box on one tailnet
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>dev.volante-kit.ui</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/zsh</string><string>-lic</string>
-    <string>exec volante-kit-ui --allow-host YOUR-MAC.tail1234.ts.net</string>
-  </array>
-  <key>WorkingDirectory</key><string>/tmp</string>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>/tmp/volante-kit-ui.log</string>
-  <key>StandardErrorPath</key><string>/tmp/volante-kit-ui.log</string>
-</dict>
-</plist>
-```
+Both machines show their own projects and the other one's, and you open either from a phone on the tailnet too.
 
-`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.volante-kit.ui.plist` starts it now and at every login;
-`launchctl kickstart -k gui/$(id -u)/dev.volante-kit.ui` restarts it after `npm install -g volante-kit-ui@latest`.
+1. **Tailscale on both**, signed in to the same tailnet. In the admin console (DNS) turn on MagicDNS and *HTTPS
+   Certificates* once. On Linux let your user configure `tailscale serve` once:
+   `sudo tailscale set --operator=$USER`. On macOS the CLI of the Tailscale app is found by itself.
+2. **The dashboard on both**, and the repos it shows:
+
+   ```sh
+   npm install -g volante-kit-ui
+   mkdir -p ~/.config/volante-kit && echo '{ "scan": ["~/dev"] }' > ~/.config/volante-kit/ui.json
+   ```
+
+3. **The service on both**:
+
+   ```sh
+   volante-kit-ui service install --tailscale
+   ```
+
+   It finds the machine's tailnet name, starts the service with `--allow-host <that name>`, runs
+   `tailscale serve --bg --https=4317 http://127.0.0.1:4317` and prints the address and the command for the other
+   machine, e.g.:
+
+   ```text
+   OK the dashboard runs as a service: http://localhost:4317 (5 projects)
+      on the tailnet: https://box.tail1234.ts.net:4317
+      on another machine, to see this one's projects there: volante-kit-ui remote add box https://box.tail1234.ts.net:4317
+   ```
+
+4. **Each one follows the other** - run on the Mac the line the Linux box printed, and the other way round:
+
+   ```sh
+   volante-kit-ui remote add box https://box.tail1234.ts.net:4317         # on the Mac
+   volante-kit-ui remote add mac https://my-mac.tail1234.ts.net:4317      # on the Linux box
+   ```
+
+   A running dashboard picks the change up within 30 s. `remote list` and `remote remove <name>` show and undo it.
+5. **Check** with `volante-kit-ui service status` on each machine, and open both addresses. A Mac asleep stays on the
+   Linux dashboard, greyed, until it wakes up.
+6. **A Linux box you do not log into**: `loginctl enable-linger $USER`, so the service starts at boot.
+
+Only your tailnet reaches these addresses (`tailscale serve`, never `tailscale funnel`): a page on them can close
+user tasks and remove queues - `service install --tailscale --read-only` turns that off.
+
+### Step by step: over SSH only
+
+No Tailscale: the dashboard of the remote machine stays on its `127.0.0.1` and you reach it through an SSH tunnel.
+
+1. **On the remote machine** (as in steps 2 and 6 above): `npm install -g volante-kit-ui`, a `ui.json`, then
+   `volante-kit-ui service install` (without `--tailscale`).
+2. **On your machine**, a tunnel - once (`ssh -N -L 4317:127.0.0.1:4317 you@box`), or for good in `~/.ssh/config`:
+
+   ```text
+   Host box
+     HostName box.example.com
+     LocalForward 4400 127.0.0.1:4317
+   ```
+
+   `ssh -N box` (or any `ssh box` session) opens it; then `http://localhost:4400`. Another local port than 4317, so it
+   does not clash with your own dashboard.
+3. **Its projects on your own dashboard** while the tunnel is open: `volante-kit-ui remote add box http://localhost:4400`.
+   Without the tunnel they stay greyed, as a machine asleep.
 
 ## What you see
 

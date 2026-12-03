@@ -221,7 +221,17 @@ done (a commit of `state.yaml`) and remove a queue - a git commit you can undo. 
 cd ~/dev/my-project && npx volante-kit-ui --open      # or: npm install -g volante-kit-ui, then volante-kit-ui --open
 ```
 
-From a clone of the kit: `cd ~/dev/volante-kit/ui && npm install && npm run build && npm link`.
+Always on, on your tailnet, with your other machines' projects next to this one's:
+
+```sh
+npm install -g volante-kit-ui
+volante-kit-ui service install --tailscale    # a systemd / launchd service + tailscale serve; prints the address
+volante-kit-ui remote add mac https://my-mac.tail1234.ts.net:4317   # the line the other machine printed
+volante-kit-ui service status
+```
+
+Step by step for a Mac and a Linux box on one tailnet, and for SSH only: `ui/README.md`. From a clone of the kit:
+`cd ~/dev/volante-kit/ui && npm install && npm run build && npm link`.
 
 ## Commands
 

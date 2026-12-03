@@ -20,6 +20,15 @@ format change bumps `format` and describes the migration.
 
 The dashboard (`ui/`), no kit change needed:
 
+- **Dashboard: always on in one command** (`ui` 0.7.0). `volante-kit-ui service install [--tailscale]` writes a
+  user service - systemd on Linux, a launchd agent on macOS - with node and the launcher by absolute path (no login
+  shell) and the `PATH` of the install, starts it and waits until it answers; `--tailscale` finds the machine's
+  tailnet name, adds `--allow-host` for it, runs `tailscale serve --https=<port>` and prints the address and the
+  `remote add` line for the other machine. `service status` and `service uninstall [--tailscale]`, `--dry-run` for
+  install and uninstall; it refuses to point a service into the npx cache. `volante-kit-ui remote add|remove|list`
+  edits the `remotes` of `ui.json`. The README's hand-written unit (which assumed zsh and left out `--allow-host` on
+  Linux) and plist give way to it, and step-by-step guides for a Mac and a Linux box on one tailnet and for SSH only
+  are in `ui/README.md`, in short also in the kit's README and the website's Install section.
 - **Dashboard: a new look, and a task's activity beside the log** (`ui` 0.6.0). The website's palette - warm
   neutrals, indigo, the muted state colours of its terminal windows - in an Apple-style shell: the sidebar carries the
   steering-wheel mark and the site's diagonal lines fading out from it, line icons, large titles, grouped lists with

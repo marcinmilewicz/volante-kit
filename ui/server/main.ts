@@ -11,6 +11,7 @@ import { createApp } from './app.ts';
 import { defaultCacheDir } from './cache.ts';
 import { DEFAULT_DEPTH, type ScanRoot, configDir, configPath, gitTop } from './registry.ts';
 import { sshSession, tunnelHint } from './remote.ts';
+import { SERVICE_USAGE, serviceCommand } from './service.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = `volante-kit-ui [repo...] [--scan <dir>] [--depth <n>] [--no-config] [--new]
@@ -41,7 +42,11 @@ const USAGE = `volante-kit-ui [repo...] [--scan <dir>] [--depth <n>] [--no-confi
   --no-notify turns it off. Over SSH it prints the ssh -L command that opens it on your own machine instead of
   starting a browser on the remote one, and desktop notifications are off (--notify turns them on).
   --allow-host <name> answers requests addressed to <name> too (repeatable) - e.g. the machine's Tailscale name
-                   behind \`tailscale serve --https=4317 http://127.0.0.1:4317\`. Only for a name you trust.`;
+                   behind \`tailscale serve --https=4317 http://127.0.0.1:4317\`. Only for a name you trust.
+
+Always on, on the tailnet, other machines:
+
+${SERVICE_USAGE.replace(/^/gm, '  ')}`;
 
 interface Flags {
   repos: string[];
@@ -155,6 +160,11 @@ function openBrowser(url: string, port: number) {
 }
 
 async function main(args: string[]) {
+  // `service ...` and `remote ...` set the dashboard up; a repo directory of that name is ./service.
+  if (args[0] === 'service' || args[0] === 'remote') {
+    process.exitCode = await serviceCommand(args, join(HERE, '..', 'bin', 'volante-kit-ui.mjs'));
+    return;
+  }
   if (args.includes('--help') || args.includes('-h')) {
     console.log(USAGE);
     return;

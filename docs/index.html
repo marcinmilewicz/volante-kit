@@ -190,6 +190,32 @@ description: "spec-prep, spec-batch and spec-run for Claude Code and Codex: plan
     <p><strong>pre-commit hook</strong>Run <code>volante-kit check</code> there: it fails when someone edited a generated copy or changed <code>.volante-kit/</code> without <code>sync</code>.</p>
     <p><strong>Codex too</strong>With an <code>.agents/skills</code> directory the copies go there, shared with Codex; link it for Claude Code with <code>ln -s ../.agents/skills .claude/skills</code>.</p>
   </div>
+
+  <ol class="steps">
+    <li class="step">
+      <div class="step-text">
+        <span class="step-no">optional</span>
+        <h3>The dashboard, always on, on every machine</h3>
+        <p><code>service install</code> makes the dashboard a user service - systemd on Linux, launchd on macOS - and with <code>--tailscale</code> puts it on your tailnet over HTTPS. It prints the address and the line to run on your other machine, which then shows this one's projects next to its own.</p>
+        <p>Once per tailnet: turn on HTTPS Certificates in the Tailscale admin console; on Linux also <code>sudo tailscale set --operator=$USER</code>. A Linux box you do not log into: <code>loginctl enable-linger $USER</code>.</p>
+        <p class="req">No Tailscale? Install the service without <code>--tailscale</code> and reach it through <code>ssh -L 4400:127.0.0.1:4317</code>.</p>
+      </div>
+      <div class="win">
+        <div class="win-bar"><span class="win-title">~ (on each machine)</span></div>
+<pre class="win-code"><code><span class="c-prompt">$</span> npm install -g volante-kit-ui
+<span class="c-prompt">$</span> mkdir -p ~/.config/volante-kit
+<span class="c-prompt">$</span> echo <span class="c-str">'{ "scan": ["~/dev"] }'</span> &gt; ~/.config/volante-kit/ui.json
+<span class="c-prompt">$</span> volante-kit-ui service install --tailscale
+<span class="c-muted">OK the dashboard runs as a service: http://localhost:4317
+   on the tailnet: https://box.tail1234.ts.net:4317</span>
+
+<span class="c-com"># on the other machine: follow this one</span>
+<span class="c-prompt">$</span> volante-kit-ui remote add box https://box.tail1234.ts.net:4317
+<span class="c-prompt">$</span> volante-kit-ui service status</code></pre>
+      </div>
+    </li>
+  </ol>
+  <p class="more"><a href="{{ site.links.github }}/blob/main/ui/README.md#step-by-step-a-mac-and-a-linux-box-on-one-tailnet">Step by step</a> for a Mac and a Linux box on one tailnet, and for SSH only.</p>
 </section>
 
 <section class="block" id="use">
