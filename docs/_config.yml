@@ -21,11 +21,13 @@ kit_version: 0.6.1
 
 author:
   name: Marcin Milewicz
+  linkedin: https://www.linkedin.com/in/marcinmilewicz/
 
 links:
   github: https://github.com/marcinmilewicz/volante-kit
   npm: https://www.npmjs.com/package/volante-kit
   npm_ui: https://www.npmjs.com/package/volante-kit-ui
+  coffee: https://www.buymeacoffee.com/marcinrunning
 
 plugins:
   - jekyll-optional-front-matter
