@@ -1,8 +1,49 @@
-# volante-kit
+<p align="center">
+  <a href="https://marcinmilewicz.github.io/volante-kit/"><img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/favicon.svg" alt="volante-kit logo" width="96" height="96"></a>
+</p>
 
-**A deterministic software factory loop for Claude Code.** A plan becomes a queue of small tasks; each one is built by a
-fresh subagent, committed, and checked by your gates - red ones come back as fix tasks. The same loop in every repo
-(one core, generated into each), and one dashboard over all of them, even on your other machines.
+<h1 align="center">volante-kit</h1>
+
+<p align="center">
+  <strong>A deterministic software factory loop for Claude Code.</strong><br>
+  Same steps, same queue, same gates in every repo - and one dashboard across your machines.
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/volante-kit"><img src="https://img.shields.io/npm/v/volante-kit?label=volante-kit&color=4f5bd5" alt="volante-kit on npm"></a>
+  <a href="https://www.npmjs.com/package/volante-kit-ui"><img src="https://img.shields.io/npm/v/volante-kit-ui?label=volante-kit-ui&color=4f5bd5" alt="volante-kit-ui on npm"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4f5bd5" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A522-4f5bd5" alt="Node 22 or newer">
+  <img src="https://img.shields.io/badge/dependencies-0-4f5bd5" alt="zero dependencies">
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/made%20for-Claude%20Code-d97757" alt="made for Claude Code"></a>
+</p>
+
+<p align="center">
+  <a href="https://marcinmilewicz.github.io/volante-kit/"><strong>Website</strong></a> ·
+  <a href="https://marcinmilewicz.github.io/volante-kit/demo/"><strong>Live demo</strong></a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/FORMAT.md">Queue format</a> ·
+  <a href="docs/CHANGELOG.md">Changelog</a>
+</p>
+
+```sh
+npx volante-kit init        # in your repo: the skills, generated from one core
+npx volante-kit-ui --open   # the dashboard over all your queues
+```
+
+<p align="center">
+  <a href="https://marcinmilewicz.github.io/volante-kit/demo/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/dashboard-dark.png">
+      <img src="https://raw.githubusercontent.com/marcinmilewicz/volante-kit/main/docs/assets/dashboard-light.png" alt="The volante-kit dashboard: three projects, two agents working, tasks waiting for you" width="880">
+    </picture>
+  </a>
+  <br><sub>The dashboard with sample data - <a href="https://marcinmilewicz.github.io/volante-kit/demo/">try the live demo</a>.</sub>
+</p>
+
+**How it works.** A plan becomes a queue of small tasks; each one is built by a fresh subagent, committed, and checked
+by your gates - red ones come back as fix tasks. The same loop in every repo (one core, generated into each), and one
+dashboard over all of them, even on your other machines.
 
 - **`spec-prep`** turns a plan, a spec or a conversation into a queue: specs `NN-*.md` split into small tasks,
   plus `state.yaml`, the state of the queue and the only memory between runs.
