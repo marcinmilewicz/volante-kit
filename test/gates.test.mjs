@@ -209,7 +209,8 @@ test('commit hashes recorded by the orchestrator ride along with the gate commit
   const green = gatesRun('--record', '--base', start);
   assert.equal(green.status, 0, green.stdout + green.stderr);
   assert.equal(git('status', '--porcelain'), '', 'the hash went into the gate commit');
-  assert.match(git('show', 'HEAD:docs/specs/demo/state.yaml'), new RegExp(`commit: ${hash}`));
+  // A hash like 79e919645 reads as a YAML number, so the writer quotes it.
+  assert.match(git('show', 'HEAD:docs/specs/demo/state.yaml'), new RegExp(`^    commit: "?${hash}"?$`, 'm'));
   setFields(readQueue(dir), 'T01-02', ['note=someone else']);
   const refused = gatesRun('--record', '--base', start);
   assert.equal(refused.status, 3);
