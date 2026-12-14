@@ -280,3 +280,16 @@ test('Read is planned precisely and read in one turn', () => {
   assert.match(run, /all of it in ONE\s+turn/);
   assert.match(run, /do not search for them again/);
 });
+
+test('the commit skill: on a cheap model in a fork, the language and the subject pattern from the config', () => {
+  const polish = filesOf('branch-per-queue')['.claude/skills/commit/SKILL.md'];
+  const english = filesOf('monorepo-batch')['.agents/skills/commit/SKILL.md'];
+  assert.match(polish, /^model: haiku$/m);
+  assert.match(polish, /^context: fork$/m);
+  assert.doesNotMatch(polish, /disable-model-invocation/, 'the agent calls it itself when the user asks to commit');
+  assert.match(polish, /Write the message in Polish\./);
+  assert.match(polish, /`<Area>: <what> \(<id>\)`/);
+  assert.match(english, /Write the message in English\./);
+  assert.match(english, /`feat\(mobile\): \.\.\. \(<id>\)`/);
+  assert.match(english, /no `Co-Authored-By`/, 'the user is the only author even when task commits name the model');
+});

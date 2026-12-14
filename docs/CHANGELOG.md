@@ -3,6 +3,17 @@
 The version is in `package.json`. Every change to the core, the schema or the format has an entry here; a queue
 format change bumps `format` and describes the migration.
 
+## 0.7.0 - 2026-12-14
+
+- **A `commit` skill** (kit 0.7.0: `sync` the repos). A commit outside the queue, on `haiku` in its own context
+  (`context: fork`): the scope is the given paths or the staged index (never guessed), the message comes only
+  from the diff and the caller's note (the "why" and the "checked" line only from the note), in
+  `language.content` with the subject following `commit.example`, and the user from `git config` is the only
+  author - no trailers, whatever `commit.coauthor` says for task commits. It commits through a pathspec, never
+  with `--no-verify` or `--amend`, and reports a failed hook instead of fixing files. The agent calls it itself
+  when the user asks for a commit. A repo that already has its own `commit` skill gets a "does not come from
+  volante-kit" stop on `sync`: move what it adds into the kit, then `sync --adopt`.
+
 ## 0.6.2 - 2026-12-03
 
 - **The headless loop: no stdin wait, and a clear stop in an untrusted directory** (kit 0.6.2: `sync` the repos).

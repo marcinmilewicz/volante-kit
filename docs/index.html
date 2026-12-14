@@ -237,6 +237,7 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
     <div><dt><code>/spec-batch</code></dt><dd>lists the queues with their ready and waiting tasks, and asks which to run</dd></div>
     <div><dt><code>/spec-run auth T01-03</code></dt><dd>one task in the current session (or the next ready one without an id)</dd></div>
     <div><dt><code>bash .claude/skills/spec-run/spec-run-loop.sh auth 5</code></dt><dd>headless: one <code>claude -p</code> per task, then the gates and the repair rounds</dd></div>
+    <div><dt><code>/commit src/auth -- why, what was checked</code></dt><dd>a commit of the given paths outside the queue; the agent also calls it itself when you ask it to commit</dd></div>
   </dl>
 
   <div class="split">
@@ -350,7 +351,7 @@ Sensitive files: `server/auth/**`, `server/billing/**`.</code></pre>
 <pre class="win-code"><code><span class="c-accent">volante-kit/core/*.tmpl</span>  +  <span class="c-str">&lt;repo&gt;/.volante-kit/config.json</span> <span class="c-com">(+ addendum.md)</span>
                   │  <span class="c-sec">volante-kit sync</span>
                   ▼
-&lt;repo&gt;/.claude/skills/spec-{prep,batch,run}/   <span class="c-com"># generated, committed, never edited by hand</span>
+&lt;repo&gt;/.claude/skills/{spec-prep,spec-batch,spec-run,commit}/   <span class="c-com"># generated, committed, never edited by hand</span>
 &lt;repo&gt;/.claude/agents/spec-run.md
 &lt;repo&gt;/.volante-kit/kit.lock                    <span class="c-com"># kit version + hashes of the copies</span></code></pre>
     </div>

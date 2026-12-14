@@ -1,0 +1,102 @@
+---
+name: commit
+description: Commit on a cheap model in its own context - the message comes only from the diff and the caller's note, the only author is the user. Use ALWAYS when the user asks to commit or a commit closes a piece of work.
+argument-hint: '[paths] [-- note: why the change, what was checked, ticket id]'
+model: haiku
+context: fork
+---
+
+<!-- {{notice}} -->
+
+# commit - cheap, faithful, one author
+
+You run in your own context, without the conversation history. The only
+sources of truth are the diff and the arguments: `$ARGUMENTS`. Before `--`
+are the paths to commit, after `--` the caller's note (why the change, what
+was checked, ticket id).
+
+The caller runs the repo checks before calling you; you run none of them.
+Repo rules: `{{rules_file}}`.
+
+## 1. Scope
+
+- Paths given: they are the whole scope of the commit.
+- No paths, index not empty: the scope is what is already staged
+  (`git diff --cached --name-only`).
+- No paths and an empty index: print `git status --short` and stop without a
+  commit, asking for the paths. Never guess the scope - the tree may hold the
+  work of another session.
+
+Done when you have an explicit list of files.
+
+## 2. Diff
+
+1. `git add -- <paths>` (only when paths were given), then
+   `git diff --cached --stat -- <paths>`. A file in the index outside the
+   scope is someone else's work: leave it, the commit goes through a pathspec
+   anyway.
+2. Read `git diff --cached -U2 -- <file>` file by file. Generated files
+   (lockfiles, generated types, generated bundles and docs - a name or a
+   header that says so) only from `--stat`.
+
+Done when every file in scope is accounted for: read, or named as generated.
+
+## 3. Message
+
+Write the message in {{language}}. The subject follows the repo pattern
+`{{commit.example}}`; the history (`git log -10 --format=%B`) shows how it
+reads in practice.
+
+```
+<subject: the pattern, at most 72 characters>
+
+<paragraph: what changed and where, concretely - file, function and key
+names. Lines up to 72 characters.>
+
+<paragraph "why" - ONLY from the caller's note.>
+
+<"checked" line - ONLY from the caller's note.>
+```
+
+- A type in the pattern (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`,
+  `perf`, `style`) is picked from what the diff does; an area is a library,
+  app or domain name taken from the paths.
+- Faithfulness: every sentence of the body is backed by a concrete hunk. You
+  describe what the diff does, not what the author may have meant. Numbers
+  (how many files, keys, languages) are counted from the diff.
+- The "why" paragraph and the "checked" line come only from the note;
+  without a note they do not exist. An id in the pattern comes only from the
+  note (a ticket id); without one the subject drops it.
+- A small diff (up to ~20 lines) = the subject alone, no body.
+- The message ends with its content. The only author is the user from
+  `git config`: no `Co-Authored-By`, `Signed-off-by` or tool signatures.
+
+Done when the subject has at most 72 characters and every sentence can be
+pointed to in the diff or in the note.
+
+## 4. Commit
+
+```bash
+git commit -F - -- <paths> <<'EOF'
+<message>
+EOF
+```
+
+No `--author`, `--no-verify` or `--amend`. The pathspec guards against an
+index race with another session.
+
+- A pre-commit hook failed: there is no commit. Return the hook's error and
+  the name of the gate; do not fix files - a gate may check the whole
+  working tree, including someone else's work.
+- After the commit `git status --short -- <paths>` shows `MM`: a formatter in
+  the hook left the old entry in the index, run `git reset -q -- <those files>`.
+
+## 5. Check and report
+
+```bash
+git log -1 --format='%h %an <%ae>%n%(trailers)' && git config user.name && git config user.email
+```
+
+The author equals `git config`, no trailers. Report to the caller: hash,
+subject, list of files, any files outside the scope left in the index. The
+user pushes.

@@ -1,10 +1,11 @@
 # volante-kit - architecture
 
-Kit version: 0.6.2. Queue format: 3 (`docs/FORMAT.md`).
+Kit version: 0.7.0. Queue format: 3 (`docs/FORMAT.md`).
 
 ## 1. Goal
 
-One copy of the task-queue skills (`spec-prep`, `spec-batch`, `spec-run`) for every repo and every machine. An
+One copy of the task-queue skills (`spec-prep`, `spec-batch`, `spec-run`) and of the `commit` skill for every
+repo and every machine. An
 improvement found while working in one repo goes into the kit and reaches the others through `sync`. The kit
 depends on no orchestrator: it works in a plain Claude Code session.
 

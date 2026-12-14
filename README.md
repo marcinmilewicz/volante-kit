@@ -11,6 +11,8 @@ fresh subagent, committed, and checked by your gates - red ones come back as fix
   the repo has) run **once at the end of the run**. A red gate becomes a `fix` task for the task that caused it.
 - **`spec-run`** does exactly one task in one context: load only that task, do it, record the state, commit,
   stop. It also runs by hand or headless (`spec-run-loop.sh`, one `claude -p` per task, the gates at the end).
+- **`commit`** commits outside the queue on a cheap model in its own context: the message comes only from the diff
+  and the caller's note, in the repo's language and subject pattern, and the user is the only author.
 
 Why a loop and not a prompt:
 
@@ -26,7 +28,7 @@ caught. Made for Claude Code (`.claude/skills`, `.claude/agents`).
 volante-kit/core/*.tmpl  +  <repo>/.volante-kit/config.json (+ addendum.md)
                   |  volante-kit sync
                   v
-<repo>/.claude/skills/spec-{prep,batch,run}/   generated, committed, never edited by hand
+<repo>/.claude/skills/{spec-prep,spec-batch,spec-run,commit}/   generated, committed, never edited by hand
 <repo>/.claude/agents/spec-run.md
 <repo>/.volante-kit/kit.lock                    kit version + hashes of the copies
 ```
@@ -40,12 +42,12 @@ The generated skills are committed in each project, so using them needs nothing 
 only to create or update the copies (`init`, `sync`, `check`, `migrate`). It is on npm and has no dependencies:
 
 ```sh
-npx volante-kit@0.6.2 init           # nothing to install: npx fetches it once and caches it
+npx volante-kit@0.7.0 init           # nothing to install: npx fetches it once and caches it
 npm install -g volante-kit           # or put `volante-kit` on your PATH
 volante-kit --version
 ```
 
-Pin the version with `npx` (`volante-kit@0.6.2`) - every machine then generates the same copies, and `check` does not
+Pin the version with `npx` (`volante-kit@0.7.0`) - every machine then generates the same copies, and `check` does not
 see a newer kit than the one in `kit.lock`. Update a global install with `npm install -g volante-kit@latest`.
 
 To change the kit itself, work from a clone: `cd ~/dev/volante-kit && npm link` puts the clone's `volante-kit` on
@@ -59,7 +61,7 @@ volante-kit init      # writes .volante-kit/config.json (+ an empty addendum.md)
 $EDITOR .volante-kit/config.json
 volante-kit diff      # what sync would create or change - writes nothing
 volante-kit sync      # generates the skills and kit.lock
-git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.6.2"
+git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.7.0"
 ```
 
 `init` detects:
@@ -91,6 +93,7 @@ In Claude Code, inside the project:
 | `/spec-batch` | lists the queues with their ready and waiting tasks, and asks which to run |
 | `/spec-run auth` or `/spec-run auth T01-03` | one task in the current session |
 | `bash .claude/skills/spec-run/spec-run-loop.sh auth 5` | headless: one `claude -p` per task, then the gates and the repair rounds |
+| `/commit src/auth -- why, what was checked` | a commit of the given paths outside the queue; the agent also calls it itself when you ask it to commit |
 
 A queue directory looks like this (format: `docs/FORMAT.md`):
 
