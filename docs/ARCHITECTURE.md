@@ -1,6 +1,6 @@
 # volante-kit - architecture
 
-Kit version: 0.7.0. Queue format: 3 (`docs/FORMAT.md`).
+Kit version: 0.8.0. Queue format: 3 (`docs/FORMAT.md`).
 
 ## 1. Goal
 
@@ -39,7 +39,7 @@ depends on no orchestrator: it works in a plain Claude Code session.
 ```
 core/                       the core: *.tmpl templates and files copied 1:1
   skills/spec-prep/         SKILL.md.tmpl, templates/*.tmpl, queue.mjs (state.yaml: lint, next, pending, set,
-                            show, changes),
+                            show, changes, files),
                             gates.mjs (the gate runner) - both copied 1:1, no dependencies
   skills/spec-batch/        SKILL.md.tmpl, references/review.md.tmpl
   skills/spec-run/          SKILL.md.tmpl, spec-run-loop.sh.tmpl
@@ -91,6 +91,18 @@ A project repo after `sync`:
 - Work found along the way becomes derived tasks (`T05-01a`, defined inline), decisions and actions become user
   tasks (`decision`, `action`, `session`), things the user must look at become `check` tasks, and a red gate
   becomes a `fix` task.
+- Each stage ends by sending the user to a fresh session (`/clear`): state is in files, and a session pays for its
+  whole history on every turn. Measured over six sessions and 73 tasks: 43% of the tokens were task runs, 12% picking
+  and accepting tasks, 45% other work in the same session; accepting a task cost four times more in a session that
+  already held 530k tokens than in a fresh one.
+- The headless loop runs the same `spec-run` agent as `spec-batch` (`claude -p --agent spec-run`), so `runner.model`,
+  the tool list and the skill text are one definition for both.
+- The code review (`/spec-batch <queue> review`, or `review.mode: auto`) runs once, on green gates, in a fresh
+  subagent that only reports. Its scope is the task commits recorded in the queue (`queue.mjs files`), not a branch
+  diff: work committed straight to the base branch would give an empty one. It reads the rules first - the `Review`
+  section of the addendum with the repo's business rules, the repo rules, sections 1-4 of the specs. Confirmed
+  findings become derived tasks, so a fix gets the same run, acceptance and gates as any other work. The headless loop
+  never reviews.
 - `spec-batch` never writes task code; it keeps its context for acceptance of the whole queue. Without
   `spec-batch`, the same `spec-run` works by hand (`/spec-run <queue>`) or headless
   (`spec-run-loop.sh`, one `claude -p` per task).
@@ -116,8 +128,10 @@ the headless loop) as a production line, the way a merge queue treats a batch of
    command that shows the error and a "never weaken the check" rule inline. No gate output goes into the queue:
    whatever a test printed (a token, a password in a URL, user data) would otherwise be committed with
    `state.yaml`, and redacting it is a losing game (below). The loop takes fix tasks like any other task; a fix
-   task, unlike a normal one, runs its own gates (`--only`) as a tight inner loop. Then the gates run again: at
-   most two repair rounds, and only fix tasks run past the task limit.
+   task, unlike a normal one, runs its own gates (`--only`) as a tight inner loop. Several
+   suspects often share one cause, so before each fix task `gates.mjs --fix` checks its gates and closes it without a
+   run when they are already green. Then the gates run again: at most two repair rounds, and only fix tasks run past
+   the task limit.
 5. **Record.** `verification` in `state.yaml` says green or red at which commit. Any task committed after the last
    green run is pending (`queue.mjs pending`), so an interrupted run is verified by the next one - unverified work
    is never reported as finished.

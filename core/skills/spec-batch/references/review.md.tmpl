@@ -3,22 +3,33 @@
 <!-- {{notice}} -->
 
 Task acceptance (step 3 of `SKILL.md`) checks conformance with the spec:
-scope, criteria, the `state.yaml` format. It does not look for logic bugs.
-Those are caught by a separate review, once per queue, after the gate run is
-green and before the PR. A per-task review does not pay off: most tasks are
-docs and tests, and the cost grows with the number of tasks, not with the
-risk. Run the review only when the user asks for it; the `spec-batch` report
-gives only the triage verdict.
+scope, criteria, the `state.yaml` format. It does not look for logic bugs or
+broken business rules. Those are caught by a separate review, once per queue,
+when the gates are green and before the PR. A per-task review does not pay
+off: most tasks are docs and tests, and the cost grows with the number of
+tasks, not with the risk.
+
+`spec-batch` runs the triage itself and leaves the review to a fresh
+subagent (section Review of `SKILL.md`), which does what this file says.
+**The reviewer changes nothing**: no edits, no commits, no entries in
+`state.yaml`, no gate runs. Its whole result is its report.
+
+## Scope
+
+`node {{paths.queue}} files <queue directories>` (plus `--since <commit>` when
+the prompt gives one) prints what the task commits of the queue changed: the
+specs, then every file with its changed lines and the tasks that changed it,
+the newest task last. It reads the commits from `state.yaml`, so other
+people's commits are not in it, and it works on any branch. A `missing` line
+is a task whose commit git does not know - name it in the report. Only when it
+prints no file although the queue has done tasks (their hashes are not in
+this clone): `git diff --name-only $(git merge-base HEAD {{review.base}})..HEAD`.
 
 ## Triage - is a review needed
 
-Base: `git merge-base HEAD {{review.base}}`. File list:
-`git diff --name-only <base>..HEAD`.
-
 {{#if addendum.review}}
-Steps 1-2 and the "what you look for" list are extended by the "This repo"
-section at the end of this file: its files to skip, sensitive files and
-risks take precedence.
+Steps 1-2 are extended by the "This repo" section at the end of this file:
+its files to skip and its sensitive files take precedence.
 
 {{/if}}
 1. Drop the files that need no review: documentation (`*.md`, `*.mdx`),
@@ -29,43 +40,76 @@ risks take precedence.
    - server code: API handlers, workers, crons, webhooks,
    - authentication, sessions, permissions, payments, secrets and
      configuration.
-3. Then the rest, starting with the files with the most changed lines
-   (`git diff --numstat <base>..HEAD`).
+3. Then the rest, starting with the files with the most changed lines (the
+   order `files` prints).
 
 Triage verdict: `review` (there are files from step 2, or a large code diff
 from step 3) or `skip` (nothing is left after step 1, or only minor
 changes), with one sentence of justification.
 
+## Rules - read them before the code
+
+A rule is something the product or the repo requires, whatever the gates say.
+Read all of them first; they decide what counts as a bug:
+
+{{#if addendum.review}}
+1. **This repo** (the section at the end of this file): its business rules
+   and risks. When it names a file with rules, read that file too.
+{{else}}
+1. The repo has no review rules of its own (`.volante-kit/addendum.md`,
+   section Review) - go on with the next two.
+{{/if}}
+2. **The repo rules**: the hard rules in `{{rules_file}}`{{#if addendum.hard_rules}} and the "Hard rules of
+   this repo" in `{{paths.spec_run}}`{{/if}}.
+3. **The specs** that `files` lists: sections 1-4 (Goal, Map, Shared rules,
+   Recorded decisions), and the `### <id>` section of a task when its file is
+   on your list.
+
 ## Review - what you look for
 
 The review list has at most 30 items, sensitive files first. Read the diff
-of the listed files (`git diff <base>..HEAD -- <file>`) and pull context
-from the repo as needed. Look only for:
+of each file by its commits (`git show <hash> -- <file>`, the hashes are in
+the `files` output), then the current code around it: a later task may have
+changed it again. Look only for:
 
+- **a broken rule** from the section above. It is a finding even when the
+  tests pass and the spec does not mention the rule. Follow the rule through
+  the code: every path that reads or writes what it protects, not only the
+  changed line,
 - correctness bugs: a wrong condition, an unhandled state, a race, a double
   write, a wrong status mapping, a missing retry where the spec requires
   one,
 - security bugs: missing authentication or authorization, data in an error
   message, a secret in the code, no limit on a sensitive operation,
-- violations of the hard repo rules in `{{rules_file}}`,
 - a mismatch between the spec and the code that changes behavior for the
   user.
 
 Do not report style, naming, improvement ideas, or anything the gates
 catch (typecheck, lint and tests have already passed).
 
-Each finding has: file and line, one sentence about the defect, a concrete
-failure scenario (which input or state gives the wrong result) and a
-confidence: `confirmed` (the scenario was checked in the code) or
-`plausible`. Findings go from most to least severe (verdict `findings`).
-Without findings: verdict `clean`, with one line on what was looked at.
+## Report
 
-## After the review
+First line: `Verdict: clean` or `Verdict: findings`. For `clean`, one more
+line on what was looked at. Findings go from most to least severe, each with
+these labels:
 
-Fixes for findings are a separate `fix(...)` commit with explicit paths,
-followed by the gates again. A finding judged false gets one sentence of
-justification in the report and no code change. Whether to fix is the
-user's decision.
+```
+Finding: <one sentence: the defect>
+Where: <file>:<line>
+Task: <queue>/<id> - the task whose commit brought it in (by default the last one on the file's line)
+Rule: <the broken rule and where it is written | none>
+Scenario: <which input or state gives which wrong result>
+Confidence: confirmed | plausible | decision
+Fix: <what has to change, and the test that would have caught it>
+```
+
+- `confirmed`: you checked the scenario in the code, step by step.
+- `plausible`: something you could not check; say what.
+- `decision`: the rules, the spec and a recorded decision contradict each
+  other, or the fix changes what the product does. `Fix` then holds the
+  options and a recommendation.
+
+Never quote a secret or user data in a finding - name the file and the line.
 {{#if addendum.review}}
 
 ## This repo

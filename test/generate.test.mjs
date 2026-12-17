@@ -141,6 +141,43 @@ function fakeRepo() {
   return repo;
 }
 
+test('a finished stage points to a fresh session; the loop runs the spec-run agent', () => {
+  const files = filesOf('monorepo-batch');
+  assert.match(files['.agents/skills/spec-prep/SKILL.md'], /otherwise `\/clear` and then\s+`\/spec-batch <queue>`/);
+  const batch = files['.agents/skills/spec-batch/SKILL.md'];
+  assert.match(batch, /so run `\/clear` before a new\s+topic/);
+  assert.match(batch, /gates\.mjs <queue directory> --fix <id> --base <run start>/);
+  assert.match(files['.agents/skills/spec-run/spec-run-loop.sh'], /claude -p "\$prompt" --agent spec-run/);
+});
+
+test('the code review: on request or after every run, by a reviewer that only reports, findings become tasks', () => {
+  const auto = filesOf('monorepo-batch')['.agents/skills/spec-batch/SKILL.md'];
+  const ask = filesOf('minimal')['.claude/skills/spec-batch/SKILL.md'];
+  const section = (text) => text.slice(text.indexOf('\n## Review\n'), text.indexOf('\n## Stop\n'));
+  assert.match(section(auto), /`review\.mode: auto`/);
+  assert.match(section(auto), /--since <run start>/, 'an automatic review covers its run');
+  assert.doesNotMatch(section(ask), /review\.mode: auto|--since/);
+  for (const text of [auto, ask]) {
+    assert.match(text, /\[task limit\] \[review\]/);
+    assert.match(section(text), /queue\.mjs files <queue directories>/);
+    assert.match(section(text), /`confirmed`: a `task` with status `todo`/);
+  }
+  assert.match(section(auto), /code review, <n> tasks/);
+  assert.doesNotMatch(section(filesOf('local-queue')['.claude/skills/spec-batch/SKILL.md']), /git commit/, 'a local queue is not committed');
+});
+
+test('the reviewer reads the rules first: the addendum, the repo rules, the specs', () => {
+  const review = filesOf('monorepo-batch')['.agents/skills/spec-batch/references/review.md'];
+  assert.match(review, /its business rules\s+and risks/);
+  assert.match(review, /After the trial ends a trainer can read/);
+  assert.match(review, /"Hard rules of\s+this repo" in `\.agents\/skills\/spec-run\/SKILL\.md`/);
+  assert.match(review, /sections 1-4/);
+  assert.match(review, /The reviewer changes nothing/);
+  const bare = filesOf('minimal')['.claude/skills/spec-batch/references/review.md'];
+  assert.match(bare, /no review rules of its own/);
+  assert.doesNotMatch(bare, /Hard rules of/);
+});
+
 test('sync writes the lock; a manual edit of a copy is detected and blocks the next sync', () => {
   const repo = fakeRepo();
   const { config, addendum } = loadProject(join(repo, '.volante-kit', 'config.json'));

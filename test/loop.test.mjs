@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, fstatSync, writeFileSync } from 'node:fs';
 const prompt = process.argv[process.argv.indexOf('-p') + 1];
 appendFileSync(process.env.STUB_LOG, prompt + '\\n');
+if (process.argv[process.argv.indexOf('--agent') + 1] !== 'spec-run') throw new Error('not the spec-run agent');
 if (fstatSync(0).isFIFO()) appendFileSync(process.env.STUB_LOG, 'STDIN IS A PIPE\\n');
 if (process.env.STUB_UNTRUSTED) {
   console.log('Ignoring 3 permissions.allow entries from .claude/settings.json: this workspace has not been trusted.');
@@ -27,9 +28,11 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 const tool = '.claude/skills/spec-prep/queue.mjs';
 const file = id === 'T01-02' ? 'src/b.js' : id.endsWith('a') ? 'src/b.js' : \`src/\${id}.js\`;
 writeFileSync(file, id === 'T01-02' ? 'bug\\n' : \`ok \${id}\\n\`);
+if (process.env.STUB_TWO && id === 'T01-01') writeFileSync('src/a.js', 'ok\\n');
+if (process.env.STUB_TWO && id === 'T01-01') git('add', 'src/a.js');
 execFileSync('node', [tool, 'set', 'docs/specs/demo', id, 'status=done', 'date=2026-11-28']);
 git('add', file);
-git('commit', '-q', '-m', \`feat: \${file} (\${id})\`, '--', file, 'docs/specs/demo/state.yaml');
+git('commit', '-q', '-m', \`feat: \${file} (\${id})\`, '--', file, ...(process.env.STUB_TWO && id === 'T01-01' ? ['src/a.js'] : []), 'docs/specs/demo/state.yaml');
 console.log('Queue: demo\\nCommit: x\\nStatus: ' + id + ' done\\nDerived: none');
 `;
 
@@ -43,7 +46,7 @@ function loopRepo(mode, tasks = [['T01-01', '01-a.md', []], ['T01-02', '01-a.md'
     format: 3,
     queue: { root: 'docs/specs', example: 'demo' },
     commit: { example: 'feat: ... (<id>)' },
-    verify: { mode, gates: [{ name: 'test', run: "node -e \"if (require('fs').readFileSync('src/b.js','utf8').includes('bug')) { console.log('FAIL src/b.js'); process.exit(1) }\"" }] },
+    verify: { mode, gates: [{ name: 'test', run: "node -e \"if (require('fs').readFileSync('src/b.js','utf8').includes('bug')) { console.log('FAIL src/b.js src/a.js'); process.exit(1) }\"" }] },
   });
   writeFiles(repo, generate(config, parseAddendum('').sections));
   const dir = join(repo, 'docs/specs/demo');
@@ -78,9 +81,9 @@ test('headless loop, run mode: tasks defer, one gate run at the end, a red gate 
   assert.equal(queue.doc.verification.status, 'green');
   const log = readFileSync(join(repo, 'prompts.log'), 'utf8').trim().split('\n');
   assert.equal(log.length, 4);
-  assert.match(log[0], /task T01-01\. .*Verification: deferred/);
+  assert.match(log[0], /task T01-01, .*Verification: deferred/);
   assert.doesNotMatch(log[3], /Verification: deferred/, 'the fix task runs its own gates');
-  assert.match(log[3], /task T01-02a\./);
+  assert.match(log[3], /task T01-02a, /);
   assert.equal((result.stdout.match(/^Gates -> /gm) ?? []).length, 2, 'two gate runs: red, then green after the repair');
   assert.match(result.stdout, /Repair round 1/);
   assert.match(result.stdout, /Done: no ready task left/);
@@ -93,6 +96,25 @@ test('headless loop, run mode: tasks defer, one gate run at the end, a red gate 
   assert.match(log[0], /Commit hash: recorded by the orchestrator/);
   assert.doesNotMatch(git('log', '--format=%s'), /commit hash of/);
   for (const t of queue.tasks) assert.match(git('show', '-s', '--format=%s', t.commit), new RegExp(`\\(${t.id}\\)`), t.id);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('headless loop: of two fix tasks for one cause only the first gets a run, the other is closed as green', () => {
+  const { repo, git, dir, run } = loopRepo('run', undefined, { STUB_TWO: '1' });
+  const result = run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const queue = readQueue(dir);
+  const fixes = queue.tasks.filter((t) => t.kind === 'fix');
+  assert.deepEqual(fixes.map((t) => `${t.id} ${t.status}`), ['T01-01a done', 'T01-02a done']);
+  assert.match(result.stdout, /RED T01-01a: nothing changed since the red gate run/, 'the gates were red a moment ago: not run again');
+  assert.match(result.stdout, /CLOSED T01-02a: test already green/);
+  assert.match(fixes[1].note, /Closed without a run/);
+  const prompts = readFileSync(join(repo, 'prompts.log'), 'utf8').trim().split('\n');
+  assert.equal(prompts.length, 4, 'three tasks and one fix');
+  assert.match(prompts[3], /T01-01a.*checked just now: RED T01-01a/);
+  // ui/server/sessions.ts finds the task of a run by this phrase.
+  for (const prompt of prompts) assert.match(prompt, /one run for the queue docs\/specs\/demo, task T\d+-/);
+  assert.equal(queue.doc.verification.status, 'green');
   assert.equal(git('status', '--porcelain'), '');
 });
 

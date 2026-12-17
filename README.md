@@ -42,12 +42,12 @@ The generated skills are committed in each project, so using them needs nothing 
 only to create or update the copies (`init`, `sync`, `check`, `migrate`). It is on npm and has no dependencies:
 
 ```sh
-npx volante-kit@0.7.0 init           # nothing to install: npx fetches it once and caches it
+npx volante-kit@0.8.0 init           # nothing to install: npx fetches it once and caches it
 npm install -g volante-kit           # or put `volante-kit` on your PATH
 volante-kit --version
 ```
 
-Pin the version with `npx` (`volante-kit@0.7.0`) - every machine then generates the same copies, and `check` does not
+Pin the version with `npx` (`volante-kit@0.8.0`) - every machine then generates the same copies, and `check` does not
 see a newer kit than the one in `kit.lock`. Update a global install with `npm install -g volante-kit@latest`.
 
 To change the kit itself, work from a clone: `cd ~/dev/volante-kit && npm link` puts the clone's `volante-kit` on
@@ -61,7 +61,7 @@ volante-kit init      # writes .volante-kit/config.json (+ an empty addendum.md)
 $EDITOR .volante-kit/config.json
 volante-kit diff      # what sync would create or change - writes nothing
 volante-kit sync      # generates the skills and kit.lock
-git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.7.0"
+git add .volante-kit .claude && git commit -m "chore(volante-kit): 0.8.0"
 ```
 
 `init` detects:
@@ -90,6 +90,7 @@ In Claude Code, inside the project:
 | `/spec-prep auth docs/plan-auth.md` | creates the queue `docs/specs/auth/` from the document: specs and `state.yaml` |
 | `/spec-prep auth "add rate limiting to login"` | adds one task to an existing queue |
 | `/spec-batch auth 8` | runs up to 8 tasks through subagents, accepts each one, runs the gates once, repairs red ones, ends with a report |
+| `/spec-batch auth review` | the same, then a code review of everything the queue changed; on a finished queue only the review |
 | `/spec-batch` | lists the queues with their ready and waiting tasks, and asks which to run |
 | `/spec-run auth` or `/spec-run auth T01-03` | one task in the current session |
 | `bash .claude/skills/spec-run/spec-run-loop.sh auth 5` | headless: one `claude -p` per task, then the gates and the repair rounds |
@@ -129,8 +130,13 @@ Your part of the loop:
   on it start moving again. `node .claude/skills/spec-prep/queue.mjs status docs/specs/*/` shows what waits.
 - **Verification** happens once per run: `spec-batch` reports green, or the red gates and the fix tasks it is
   working through. A gate that was already red before the run is reported and left to you.
-- **Code review**: `spec-batch` ends with a triage verdict (`review` or `skip`); ask for the review when you
-  want it.
+- **Code review**: the report says whether the run deserves one (`review` or `skip`). Start it with
+  `/spec-batch <queue> review`; what it checks and where your business rules go:
+  [Code review and business rules](#code-review-and-business-rules).
+- **A fresh session per stage.** Every message in Claude Code pays for the whole conversation so far, and a batch makes
+  it long. Everything the loop needs is in the queue files, so run `/clear` after `/spec-prep`, after the report of
+  `/spec-batch`, and before any other topic. In measured sessions 45% of the tokens went into other work done in the
+  session of the batch; one small request there cost almost as much as a whole task.
 - The headless loop cannot ask for permissions: allow the Bash commands a run needs (git, node, your
   verification commands) in the project's `.claude/settings.json`. Claude Code reads those rules only in a directory
   you trusted: open `claude` in the repo once and accept the trust dialog (on every new clone or machine too),
@@ -144,7 +150,7 @@ its own settings or steps.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `format` | (required) `2` | queue format version |
+| `format` | (required) `3` | queue format version |
 | `queue.root` | (required) | directory of the queues, e.g. `docs/specs`, `.scratch` |
 | `queue.example` | (required) | an example queue name for argument hints |
 | `queue.unit` | `queue` | what the skills call one queue: `queue` or `feature` |
@@ -162,10 +168,11 @@ its own settings or steps.
 | `verify.final` | `[]` | heavier gates once at the end, after the gates are green (pre-PR, e2e, build) |
 | `verify.parallel` | `false` | run the gates at the same time |
 | `verify.retry` | `true` | run a red gate once more; green the second time = flaky, reported, no fix task |
-| `runner.model` | `opus` | model of the `spec-run` subagent (`opus`, `sonnet`, `haiku`, `fable`, `inherit`) |
+| `runner.model` | `opus` | model of the `spec-run` agent, in `spec-batch` and in the headless loop (`opus`, `sonnet`, `haiku`, `fable`, `inherit`) |
 | `runner.extra_tools` | `[]` | MCP tools the subagent may use (`mcp__server__tool`) |
 | `readonly_paths` | `[]` | directories outside the repo that tasks may read but never change |
-| `review.base` | `origin/main` | base for the code review scope |
+| `review.mode` | `ask` | `ask`: a code review only on request; `auto`: also after every green `spec-batch` run that needs it |
+| `review.base` | `origin/main` | the branch to compare with when the queue records no commit yet |
 
 Repo-specific rules that no setting covers go into `.volante-kit/addendum.md`. It may contain only these
 sections, at most 60 lines each, and their text is appended at a fixed place in the core:
@@ -183,8 +190,50 @@ sections, at most 60 lines each, and their text is appended at a fixed place in 
 - The task commit contains no `.env` or `out/`.
 
 ## Review
+Business rules: `docs/business-rules.md`.
 Sensitive files: `server/auth/**`, `server/billing/**`.
 ```
+
+After a change in `.volante-kit/`, run `volante-kit sync`.
+
+### Code review and business rules
+
+The gates say that the code works; the review says whether it does the right thing. It looks for broken business
+rules, logic and security bugs, and differences from the spec - not for style.
+
+**1. Write the rules down**, one checkable sentence each, e.g. in `docs/business-rules.md`:
+
+```markdown
+1. After the trial ends a user can read their data, but not change it.
+2. Amounts are integers in cents, never floats.
+```
+
+**2. Point the reviewer to them** in the `Review` section of the addendum, as above, and run `volante-kit sync`. A short
+list can stay in the section itself. A broken rule is a finding even when the tests pass and the spec does not mention it.
+
+**3. Run it.** `/spec-batch auth review` works through the queue and, once the gates are green, reviews everything the
+queue changed; on a finished queue it only reviews. With `review.mode: auto` every green `spec-batch` run that needs a
+review gets one, for the changes of that run. The headless loop never reviews.
+
+**4. What comes back.** A fresh subagent reads the rules and the task commits and changes nothing. Each finding names the
+file, the broken rule and the scenario that goes wrong:
+
+| Finding | What happens |
+| --- | --- |
+| `confirmed` - checked step by step in the code | a task in the queue, fixed in the same run and checked by the same gates |
+| `decision` - rules contradict each other, or the fix changes the product | a `decision` task that waits for you |
+| `plausible` - could not be checked | a line in the report only |
+
+When you ask for a review in the middle of a conversation instead, you see the findings first and say whether to fix them.
+
+Where a rule belongs depends on who has to know it:
+
+| Rule | Where | Who reads it |
+| --- | --- | --- |
+| every task must follow it from the start | `AGENTS.md`, or `Hard rules` of the addendum | task runs and the reviewer |
+| to be checked when the work is done | `Review` of the addendum, or a file it names | only the reviewer |
+| applies to one feature | section 3 or 4 of its spec | runs of that spec and the reviewer |
+| a script can check it | a test or a gate | nobody has to: it fails by itself |
 
 ## 5. Keep many repos in sync
 

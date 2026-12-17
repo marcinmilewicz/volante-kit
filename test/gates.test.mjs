@@ -215,3 +215,43 @@ test('commit hashes recorded by the orchestrator ride along with the gate commit
   assert.equal(refused.status, 3);
   assert.match(refused.stderr, /has uncommitted changes/);
 });
+
+test('--fix: red is dispatched, a fix task whose gates are green meanwhile is closed and committed', () => {
+  const { repo, git, dir, start, task, gatesRun } = factory();
+  task('T01-01', 'src/b.js', 'bug\n');
+  assert.equal(gatesRun('--record', '--base', start).status, 1);
+
+  const same = gatesRun('--fix', 'T01-01a');
+  assert.equal(same.status, 1);
+  assert.match(same.stdout, /^RED T01-01a: nothing changed since the red gate run/);
+
+  writeFileSync(join(repo, 'src/other.js'), 'x\n');
+  git('add', 'src/other.js');
+  git('commit', '-q', '-m', 'something else');
+  const red = gatesRun('--fix', 'T01-01a');
+  assert.equal(red.status, 1);
+  const log = red.stdout.match(/^RED T01-01a: test \(output: (.+)\) - dispatch it/)[1];
+  assert.match(readFileSync(log, 'utf8'), /expected 2, got 3/, 'the run reads the error there');
+  assert.equal(readQueue(dir).tasks.find((t) => t.id === 'T01-01a').status, 'todo');
+
+  writeFileSync(join(repo, 'src/b.js'), 'ok\n');
+  git('commit', '-q', '-am', 'the user fixed it');
+  setFields(readQueue(dir), 'T01-01', ['note=someone else']);
+  const refused = gatesRun('--fix', 'T01-01a');
+  assert.equal(refused.status, 3, 'another change of state.yaml is not committed along');
+  git('checkout', '-q', '--', 'docs/specs/demo/state.yaml');
+
+  const closed = gatesRun('--fix', 'T01-01a');
+  assert.equal(closed.status, 0, closed.stdout + closed.stderr);
+  const fix = readQueue(dir).tasks.find((t) => t.id === 'T01-01a');
+  assert.equal(fix.status, 'done');
+  assert.match(fix.note, /^Closed without a run: test already green on/);
+  assert.equal(git('status', '--porcelain'), '');
+  assert.match(git('log', '-1', '--format=%s'), /T01-01a closed, its gates are green/);
+  assert.equal(pendingVerification(readQueue(dir)).pending, true, 'the full gate run still has to confirm it');
+  assert.equal(lintQueue(dir).errors.length, 0);
+
+  assert.equal(gatesRun('--fix', 'T01-01a').status, 2, 'only an open fix task');
+  assert.equal(gatesRun('--fix', 'T01-01').status, 2);
+  assert.equal(gatesRun('--fix').status, 2);
+});

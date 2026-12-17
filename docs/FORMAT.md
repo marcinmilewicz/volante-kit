@@ -159,6 +159,12 @@ time is reported as flaky and gets no fix task. In a committed queue it then com
 last commit of the file; any other uncommitted change of a `state.yaml` stops the recording. Exit codes: 0 green,
 1 red, 2 usage, 3 not recorded.
 
+`gates.mjs <queue dir> --fix <id>` runs before a `fix` task is dispatched. When the gates of the task are green (an
+earlier fix repaired its cause too), it sets the task to `done` with a note, without a `commit`, commits `state.yaml`
+in a committed queue and exits with 0. When they are red it exits with 1 and prints where the output is; they are not
+run again when nothing but the queue changed since the red gate run. The full gate run at the end still has to confirm
+the result.
+
 ## Run report
 
 The last four lines of a `spec-run` answer, read by the `spec-batch` acceptance:
@@ -177,6 +183,12 @@ entry, its definition (the `### <id>` section of the spec or the inline `scope`,
 `note` of each dependency, and sections 1-4 of the spec (everything before the `## 5.` heading, whatever language the
 headings are in). `node <skills>/spec-prep/queue.mjs changes <queue directory>` prints what the uncommitted change of
 `state.yaml` is: `none`, `hashes` (only `commit` fields were recorded), `other`, or `untracked`.
+
+`node <skills>/spec-prep/queue.mjs files <queue directory> [...] [--since <commit>]` prints what the recorded task
+commits changed, for a code review: `spec <path>` lines, a `missing <queue>/<id> <commit>` line for a commit git does
+not know, then one line per file, the most changed first: `<path>  +<added> -<removed>  <queue>/<id> <commit>, ...`,
+the newest task last. Queue files are left out. A confirmed finding of the review is an ordinary derived `task` of
+the task that brought it in, so the review adds nothing to the format.
 
 ## Validation
 

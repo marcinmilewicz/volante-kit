@@ -1,7 +1,7 @@
 ---
 name: spec-batch
 description: Orchestrator for a task-format queue - each next task from state.yaml is done by a fresh spec-run subagent, the main session accepts every result, and the gates run once per run with red gates turned into fix tasks.
-argument-hint: '<{{queue.unit}} | {{queue.unit}} {{queue.unit}} ... | all> [task limit], e.g. {{queue.example}} 8'
+argument-hint: '<{{queue.unit}} | {{queue.unit}} {{queue.unit}} ... | all> [task limit] [review], e.g. {{queue.example}} 8'
 disable-model-invocation: true
 ---
 
@@ -42,18 +42,24 @@ gates itself before its commit{{#if verify.final_lines}}; the final gates run on
   directory with a `state.yaml`, in name order. You work on the first one,
   and when it has no ready task, you move to the next; you do not return to
   an earlier one in this invocation,
-- a number (last argument): the task limit for the WHOLE invocation; without
-  it, until the given queues are exhausted. Fix tasks from the gate run do
-  not count toward it.
+- a number after the queue names: the task limit for the WHOLE invocation;
+  without it, until the given queues are exhausted. Fix tasks from the gate
+  run and tasks from the code review do not count toward it,
+- `review` (last argument): after the gates, a code review of everything the
+  given queues changed (section Review). On a queue without a ready task
+  that is all the invocation does.
 
 Without arguments: run `node {{paths.queue}} status {{queue.root}}/*/` (one line
 per queue: ready tasks, tasks waiting for the user, verification), show it
 and ask the user which queue to run. You dispatch nothing.
 
-Every acceptance uses up main-session context. For long queues use a limit;
-after the report the user runs `/clear` and invokes the skill again - the
-state is in files, so the loop finds the first task (and any unverified
-work) by itself.
+Every acceptance uses up main-session context, and every later turn pays for
+the whole conversation again. For long queues use a limit; after the report
+the user runs `/clear` and invokes the skill again - the state is in files, so
+the loop finds the first task (and any unverified work) by itself. When this
+conversation already holds other long work, say so in one sentence before the
+first dispatch (the loop costs several times less after `/clear`, which loses
+nothing of the queue) and go on without waiting for an answer.
 
 ## Before the loop
 
@@ -110,6 +116,12 @@ one subagent at a time, because they all work in one working tree.
    When the picked task belongs to another spec than the last task you
    accepted in this run, go to step 5 first.
 {{/if}}
+   A `fix` task first goes through
+   `node {{paths.gates}} <queue directory> --fix <id> --base <run start>`:
+   an earlier fix often repaired its cause too. `CLOSED` (exit code 0): the
+   tool closed the task in `state.yaml` - one line for the user, and pick
+   again. `RED` (exit code 1): dispatch it, with that line in the prompt.
+   Exit code 3: stop and show the message.
    Record `git rev-parse HEAD` as the starting point of the task.
 
 2. **Dispatch.** Start one subagent of type `spec-run` (`{{paths.agent}}`:
@@ -131,6 +143,7 @@ one subagent at a time, because they all work in one working tree.
      no lint or check, no build (step 5 of `spec-run`). A `fix` task gets
      no such line: it runs its own gates,
 {{/if}}
+   - for a `fix` task: the `RED` line from step 1,
 {{#if commit.coauthor}}
    - `model: <full model name of the subagent in this session>` - for the
      `Co-Authored-By` line of the commit,
@@ -282,6 +295,67 @@ one subagent at a time, because they all work in one working tree.
 {{/if}}
 {{/if}}
 
+## Review
+
+A code review by a fresh subagent: logic bugs, security, and the business
+rules of the repo. It runs at most once per invocation{{#if verify.deferred}}, only when the gates
+of step 5 are green{{/if}}{{#if verify.task_mode}}, before the final gates{{/if}}, and only when the loop ended because no task is
+ready or the limit is reached. When it runs:
+
+{{#if review.auto}}
+- **always** (`review.mode: auto`), when this invocation accepted at least
+  one task and the triage says `review`: the scope is this run
+  (`--since <run start>`),
+{{/if}}
+- with the `review` argument: the scope is the whole queue, whatever the
+  triage says,
+- when the user asks for it in the conversation: as with the argument.
+
+1. **Triage.** Run
+   `node {{paths.queue}} files <queue directories>`{{#if review.auto}}
+   (a review of this run only: plus `--since <run start>`){{/if}}
+   and follow the section Triage of `{{paths.review}}`.
+   Do not read the code yourself.
+2. **Dispatch** one subagent of type `general-purpose`, model
+   `{{runner.model}}`, in the foreground. The prompt contains only this:
+   - read `{{paths.review}}` and review the
+     queue directories `<...>`{{#if review.auto}} (with `--since <run start>` when it applies){{/if}},
+   - change no file, commit nothing, use no subagents{{#if !runner.mcp}} and no MCP tools{{/if}},
+   - the answer is the report that file describes, nothing more.
+3. **Accept.** `git rev-parse HEAD` and `git status --short` are the same as
+   before the dispatch - otherwise stop and describe the difference. A
+   `confirmed` finding without a file, a scenario or a fix counts as
+   `plausible`.
+4. **Record** the findings in `state.yaml`, each right below the entry of its
+   `Task` and the entries derived from it, id = that task's id plus the next
+   free letter, `spec` as in that task:
+   - `confirmed`: a `task` with status `todo`, `depends_on: []` and an inline
+     definition: `read` (the file and the symbols), `scope` ("From the code
+     review: ", the defect, the scenario, the broken rule and where it is
+     written, the fix, what is out of scope), `done_when` (a test that fails
+     without the fix; the rule holds). Findings with one cause are one task,
+   - `decision`: a `decision` entry, `status: waiting`, with the options and
+     the recommendation in `note`,
+   - `plausible`: no entry, only a line in the report.
+
+   Then `node {{paths.queue}} lint <queue directory>{{lint_flags}}` must exit with code 0.
+{{#if queue.committed}}
+   Commit the file:
+   `git commit -m "{{commit.docs_scope}}: code review, <n> tasks" -- <paths of the state.yaml files>`.
+{{/if}}
+5. **Fix.** The new tasks go through steps 2-4 of the loop like any other,
+   by their ids, one after another, also past the task limit{{#if verify.spec_mode}} and without a
+   verification point in between{{/if}}.
+{{#if verify.deferred}}
+   Then step 5 once more: they are unverified work.
+{{/if}}
+   Their fixes are not reviewed again in this invocation. When the user asked only for a review
+   in the conversation, show the findings first and ask whether to fix them
+   now; without a "yes" the tasks stay `todo` and the next run takes them.
+
+Done when the verdict is `clean` or `skip`, or every finding is an entry in
+`state.yaml` or a line in the report.
+
 ## Stop
 
 Stop the loop and give the report when:
@@ -325,9 +399,13 @@ of description. Below it:
 - the branch and the number of commits since `{{branch.base}}`
   (`git log --oneline {{branch.base}}..HEAD | wc -l`),
 {{/if}}
-- the stop reason.
-
-Acceptance checks conformance with the spec, the gates check the code.
-Whether the queue deserves a code review is decided by the triage in
-`{{paths.review}}`: run it and put the verdict with its justification in the
-report. Run the review itself only when the user asks for it.
+- **code review**: when it ran, the verdict, what became of every finding (the
+  task and its commit, the open decision) and the `plausible` ones with what
+  could not be checked. When it did not run, the triage verdict for this run
+  (`files` with `--since <run start>`, section Triage of `{{paths.review}}`)
+  with its justification and, for `review`, the command that reviews the
+  whole queue: `/spec-batch <{{queue.unit}}> review`,
+- the stop reason,
+- as the last line: the queue is saved in files, so run `/clear` before a new
+  topic or the next `/spec-batch` - in this session every message pays for
+  the whole run again. Leave it out while a question to the user is open.

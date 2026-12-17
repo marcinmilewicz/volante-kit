@@ -13,6 +13,12 @@
 
 ## Review
 
+Business rules (a breach is a finding even with green gates):
+
+- After the trial ends a trainer can read their data, but not change it.
+- Amounts are integers in the smallest unit of the currency, never floats.
+- The full list: `docs/business-rules.md`.
+
 Sensitive files:
 
 - `supabase/migrations/` (DDL, RLS, `SECURITY DEFINER` functions, grants),

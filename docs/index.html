@@ -234,6 +234,7 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
     <div><dt><code>/spec-prep auth docs/plan-auth.md</code></dt><dd>creates the queue <code>docs/specs/auth/</code> from the document: specs and <code>state.yaml</code></dd></div>
     <div><dt><code>/spec-prep auth "add rate limiting to login"</code></dt><dd>adds one task to an existing queue</dd></div>
     <div><dt><code>/spec-batch auth 8</code></dt><dd>runs up to 8 tasks through subagents, accepts each one, runs the gates once, repairs red ones, ends with a report</dd></div>
+    <div><dt><code>/spec-batch auth review</code></dt><dd>the same, then a code review of everything the queue changed, also against your business rules; on a finished queue only the review</dd></div>
     <div><dt><code>/spec-batch</code></dt><dd>lists the queues with their ready and waiting tasks, and asks which to run</dd></div>
     <div><dt><code>/spec-run auth T01-03</code></dt><dd>one task in the current session (or the next ready one without an id)</dd></div>
     <div><dt><code>bash .claude/skills/spec-run/spec-run-loop.sh auth 5</code></dt><dd>headless: one <code>claude -p</code> per task, then the gates and the repair rounds</dd></div>
@@ -275,7 +276,8 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
 
   <div class="notes">
     <p><strong>verification</strong><code>spec-batch</code> reports green, or the red gates and the fix tasks it is working through. A gate already red before the run is reported and left to you.</p>
-    <p><strong>code review</strong>The run ends with a triage verdict - <code>review</code> or <code>skip</code>. Ask for the review when you want it.</p>
+    <p><strong>code review</strong>The run ends with a triage verdict - <code>review</code> or <code>skip</code>. <code>/spec-batch auth review</code> runs it: a fresh subagent checks the commits against your business rules and changes nothing. Confirmed findings become tasks of the same queue, ones that need you wait as a <code>decision</code>. <a href="{{ site.links.github }}#code-review-and-business-rules">How to set up the rules</a></p>
+    <p><strong>fresh session</strong>Every message pays for the whole conversation so far. The queue lives in files, so run <code>/clear</code> after <code>/spec-prep</code>, after the report of <code>/spec-batch</code> and before any other topic.</p>
     <p><strong>headless permissions</strong>The loop cannot ask: allow the Bash commands a run needs (git, node, your gates) in the project's <code>.claude/settings.json</code>. Claude Code reads them only in a trusted directory - open <code>claude</code> in the repo once and accept the dialog.</p>
   </div>
 </section>
@@ -314,6 +316,7 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
       <div><dt><code>verify.mode</code></dt><dd><code>run</code>, <code>spec</code> or <code>task</code> - how often the gates run</dd></div>
       <div><dt><code>verify.gates</code></dt><dd>the repo's checks; <code>&lt;base&gt;</code> = where unverified work starts</dd></div>
       <div><dt><code>verify.final</code></dt><dd>heavier gates once, after the gates are green</dd></div>
+      <div><dt><code>review.mode</code></dt><dd><code>ask</code>: a code review on request; <code>auto</code>: after every green run that needs it</dd></div>
       <div><dt><code>runner.model</code></dt><dd>model of the <code>spec-run</code> subagent</dd></div>
       <div><dt><code>readonly_paths</code></dt><dd>directories tasks may read but never change</dd></div>
     </dl>
@@ -336,6 +339,7 @@ description: "A deterministic software factory loop for Claude Code: plan → qu
 - The task commit contains no `.env` or `out/`.
 
 <span class="c-sec">## Review</span>
+Business rules: `docs/business-rules.md`.
 Sensitive files: `server/auth/**`, `server/billing/**`.</code></pre>
     </div>
   </div>

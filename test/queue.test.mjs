@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { dumpYaml, lintQueue, nextTask, parseYaml, pendingVerification, readQueue, setFields, showTask, specContext, taskSection, uncommittedChange } from '../core/skills/spec-prep/queue.mjs';
+import { dumpYaml, lintQueue, nextTask, parseYaml, pendingVerification, readQueue, reviewScope, setFields, showTask, specContext, taskSection, uncommittedChange } from '../core/skills/spec-prep/queue.mjs';
 
 const TOOL = new URL('../core/skills/spec-prep/queue.mjs', import.meta.url).pathname;
 const SPEC = '# 01\n\n## 5. Tasks\n\n### T01-01 First\n\n### T01-02 Second\n';
@@ -345,4 +345,39 @@ test('changes: an uncommitted state.yaml that only records commit hashes is told
   assert.equal(uncommittedChange(readQueue(dir)), 'other');
   const { dir: outside } = queue(VALID);
   assert.equal(uncommittedChange(readQueue(outside)), 'untracked');
+});
+
+test('files: the review scope is the task commits, also on the base branch, without other commits and queue files', () => {
+  const { dir, root } = queue(VALID);
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim();
+  let second = 0;
+  const commit = (files, message) => {
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+    git('add', '-A');
+    const date = `2026-11-01T10:00:${String((second += 1)).padStart(2, '0')}Z`;
+    execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', message], { env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q', '-b', 'main');
+  commit({ 'README.md': 'x\n' }, 'start');
+  const first = commit({ 'a.ts': '1\n', 'demo/note.md': 'queue file\n' }, 'T01-01');
+  commit({ 'other.ts': 'someone else\n' }, 'not a task');
+  const last = commit({ 'a.ts': '1\n2\n', 'zażółć.ts': '1\n2\n3\n4\n' }, 'T01-02');
+  setFields(readQueue(dir), 'T01-01', [`commit=${first.slice(0, 9)}`]);
+  setFields(readQueue(dir), 'T01-02', ['status=done', `commit=${last.slice(0, 9)}`]);
+
+  const scope = reviewScope([readQueue(dir)]);
+  assert.deepEqual(scope.files.map((f) => [f.path, f.added, f.removed]), [['zażółć.ts', 4, 0], ['a.ts', 2, 0]]);
+  assert.deepEqual(scope.files[1].tasks, [`demo/T01-01 ${first.slice(0, 9)}`, `demo/T01-02 ${last.slice(0, 9)}`], 'the newest task last');
+  assert.deepEqual(scope.specs, ['demo/01-a.md']);
+  assert.deepEqual(reviewScope([readQueue(dir)], { since: first }).files.map((f) => f.tasks.length), [1, 1], 'only the commits after it');
+
+  const run = (...args) => spawnSync(process.execPath, [TOOL, ...args], { encoding: 'utf8' });
+  assert.match(run('files', dir, '--since', first).stdout, /^2 files, 1 task commits\nspec demo\/01-a\.md\n/);
+  assert.equal(run('files', dir, '--since', last).stdout, '0 files, 0 task commits\n');
+  assert.equal(run('files', dir, '--since').status, 2);
+  assert.equal(run('next', dir, '--since', first).status, 2, 'only for files');
+
+  setFields(readQueue(dir), 'T01-01', ['commit=abc1234']);
+  assert.deepEqual(reviewScope([readQueue(dir)]).missing, ['demo/T01-01 abc1234']);
 });

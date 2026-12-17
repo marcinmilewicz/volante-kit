@@ -68,7 +68,7 @@
         "committed": {
           "type": "boolean",
           "default": true,
-          "description": "true: state.md, checks.md and the specs go into the task commits. false: a local queue (e.g. in .gitignore), only code is committed."
+          "description": "true: state.yaml and the specs go into the task commits. false: a local queue (e.g. in .gitignore), only code is committed."
         },
         "cross_deps": {
           "type": "boolean",
@@ -137,7 +137,7 @@
         "docs_scope": {
           "type": "string",
           "default": "docs(<area>)",
-          "description": "Prefix of commits that contain only queue files (spec-prep, the hash in state.md)."
+          "description": "Prefix of commits that contain only queue files (spec-prep, the hash in state.yaml)."
         },
         "coauthor": {
           "type": "boolean",
@@ -274,10 +274,19 @@
       "additionalProperties": false,
       "default": {},
       "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto"
+          ],
+          "default": "ask",
+          "description": "When spec-batch runs the code review. ask: only on request (/spec-batch <queue> review), otherwise the report gives the triage verdict. auto: also at the end of every spec-batch run whose changes need it, when the gates are green. The headless loop never reviews."
+        },
         "base": {
           "type": "string",
           "default": "origin/main",
-          "description": "Branch from which the code review scope is computed."
+          "description": "The branch to compare with when the queue does not say what changed: <base> in a gate command without an earlier run, and the code review scope without a recorded task commit."
         }
       }
     }

@@ -120,7 +120,8 @@ task in `depends_on` that takes care of it, is a hard blocker (see Statuses).
 
    A `fix` task was added by the gate run: its scope names the red gates and
    the suspect files, and the command that shows the error - run it first
-   (the queue never holds gate output). Fix the code, not the
+   (the queue never holds gate output), or read the output file when the prompt
+   names one. Fix the code, not the
    check - never delete, skip or weaken a test, an assertion, a type or a
    lint rule to get a gate green. When the test itself contradicts the spec,
    fix the test and say why in the commit message; when it is unclear which

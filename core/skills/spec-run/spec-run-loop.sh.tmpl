@@ -2,7 +2,8 @@
 # {{notice}}
 #
 # The headless loop: works through a queue task by task, each in a NEW context (one `claude -p` call = one run of
-# the spec-run skill = one task){{#if verify.deferred}}, and runs the gates once, when it runs out of tasks{{/if}}.
+# the spec-run skill = one task){{#if verify.deferred}}, and runs the gates once, when it runs out of tasks{{/if}}. A run is the
+# spec-run agent ({{paths.agent}}): its model (runner.model), its tools, the skill in its instructions.
 #
 # Usage: bash {{paths.loop}} <{{queue.unit}} in {{queue.root}}> [max task runs]
 #   bash {{paths.loop}} {{queue.example}}
@@ -25,8 +26,8 @@
 {{#if verify.deferred}}
 # Before it stops for lack of tasks or at the limit{{#if verify.spec_mode}}, and whenever the next task belongs to another spec{{/if}}, it
 # runs the gates once (`gates.mjs --record`) when committed work is unverified. A red gate adds fix tasks to the
-# queue; the loop runs them (they do not count toward the limit) and runs the gates again - at most two repair
-# rounds.
+# queue; the loop runs them (they do not count toward the limit; one whose gates an earlier fix already turned green
+# is closed without a run) and runs the gates again - at most two repair rounds.
 {{/if}}
 #
 # The log of every run goes to a new private directory $TMPDIR/spec-run-<{{queue.unit}}>.XXXXXX/ (printed at the start);
@@ -185,7 +186,26 @@ while :; do
     fi
   fi
 
-  prompt="Read {{paths.spec_run}} and do one run for the queue $queue, task $id. This is a run from the loop: nobody will answer questions. Commit hash: recorded by the orchestrator - make one commit and leave commit of your entry empty."
+  hint=""
+  if [ "$kind" = fix ]; then
+    code=0
+    closed="$(node "{{paths.gates}}" "$queue" --fix "$id" --base "$start")" || code=$?
+    echo "$closed"
+    case "$code" in
+      0) continue ;;
+      1) hint=" The gates of this task were checked just now: $closed." ;;
+      *)
+        echo "Stop: the gates of $id could not be checked (exit $code)" >&2
+        exit 1
+        ;;
+    esac
+  fi
+
+  # The dashboard finds the task of a run by the words "one run for the queue <queue>, task <id>".
+  prompt="Do one run for the queue $queue, task $id, as the spec-run skill in your instructions says. This is a run from the loop: nobody will answer questions. Commit hash: recorded by the orchestrator - make one commit and leave commit of your entry empty.$hint"
+{{#if commit.coauthor}}
+  prompt="$prompt For the Co-Authored-By line use your own full model name, as your environment information states it."
+{{/if}}
 {{#if verify.deferred}}
   if [ "$kind" = task ]; then
     prompt="$prompt Verification: deferred - write the tests from Done when and run nothing a gate runs: no tests, no typecheck, no lint or check, no build; the gates run once at the end of the run."
@@ -196,7 +216,7 @@ while :; do
   log="$logs/$(date +%Y%m%d-%H%M%S)-$id.log"
   echo "Run $id ($kind) -> $log"
 
-  if ! claude -p "$prompt" --permission-mode acceptEdits </dev/null >"$log" 2>&1; then
+  if ! claude -p "$prompt" --agent spec-run --permission-mode acceptEdits </dev/null >"$log" 2>&1; then
     echo "Stop: claude exited with an error, see $log" >&2
     exit 1
   fi

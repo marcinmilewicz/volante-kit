@@ -3,6 +3,33 @@
 The version is in `package.json`. Every change to the core, the schema or the format has an entry here; a queue
 format change bumps `format` and describes the migration.
 
+## 0.8.0 - 2026-12-17
+
+- **The code review closes the loop** (kit 0.8.0: `sync` the repos). `/spec-batch <queue> review` runs the queue and
+  then reviews everything it changed (on a finished queue: only the review); `review.mode: auto` (new key, default
+  `ask`) does it after every green run whose changes need it. The review runs in a fresh subagent that only reports.
+  `confirmed` findings become derived tasks and go through the same runs, acceptance and gates; a finding that needs
+  the user becomes a `decision`; a `plausible` one stays in the report. Before, fixes were a separate commit outside
+  the queue. The headless loop does not review.
+- **Business rules in the review.** The reviewer reads the rules before the code: the `Review` section of the addendum
+  (and a file it names), the hard rules of the repo and of the addendum, sections 1-4 of the specs. A broken rule is a
+  finding even with green gates and when the spec does not mention it, and the finding says where the rule is written.
+- **Fixed: the review scope was empty for work on the base branch.** It was the diff from the merge base with
+  `review.base`, so a queue done on `main` with `review.base: main` (or already pushed) had nothing to review. Now
+  `queue.mjs files <queue dirs> [--since <commit>]` (new) reads it from the task commits in `state.yaml`, which also
+  keeps other people's commits out and tells which task a file belongs to; `review.base` is only the fallback.
+
+- **A fresh session per stage.** `spec-prep` ends with `/clear` and the `/spec-batch` to run, the `spec-batch` report
+  with `/clear` before the next topic, and `spec-batch` started in a long conversation says in one sentence that it
+  costs more there. In measured sessions 45% of the tokens were other work in the session of the batch.
+- **No run for a fix that is already fixed.** `gates.mjs <queue dir> --fix <id>` (new) runs the gates of a fix task
+  before it is dispatched, and closes the task when they are green; `spec-batch` and the loop call it. Of 36 fix tasks
+  in real queues at least 7 had ended without a code change. A red result hands the output file to the run.
+- **Fixed: the headless loop ignored `runner.model` and `runner.extra_tools`.** It ran a plain `claude -p` with the
+  user's default model and every tool; now it runs the `spec-run` agent (`--agent spec-run`). With `commit.coauthor`
+  the run takes the model name for the `Co-Authored-By` line from its environment - the loop never passed one.
+- **Fixed: `npm run e2e`** failed since 0.7.0, because it expected 11 generated files and the `commit` skill is the 12th.
+
 ## 0.7.0 - 2026-12-14
 
 - **A `commit` skill** (kit 0.7.0: `sync` the repos). A commit outside the queue, on `haiku` in its own context

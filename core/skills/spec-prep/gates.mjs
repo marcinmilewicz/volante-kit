@@ -2,6 +2,7 @@
 // volante-kit: the gate runner (docs/FORMAT.md, "Verification"). Copied 1:1 into the repo, no dependencies.
 //
 //   node gates.mjs <queue dir> [...] [--record] [--final] [--base <commit>] [--only <gate>,<gate>]
+//   node gates.mjs <queue dir> --fix <id>
 //
 // Runs the project's gates (gates.json next to this file, generated from verify.* in .volante-kit/config.json)
 // once, on the working tree, from the repo root, and prints one line per gate. For a red gate it names the
@@ -16,14 +17,17 @@
 //             <base> (e.g. `nx affected -t test --base=<base>`), replaced with the commit the unverified work
 //             starts at (see resolveBase).
 //   --only    run only the named gates (a fix task checking its own gates).
+//   --fix     before a fix task is dispatched: run its gates, and when they are already green (an earlier fix or the
+//             user repaired the cause) close the task in state.yaml, so no agent is started to find nothing to do.
+//             When nothing changed since the red gate run, they are red without running them again.
 //
-// Exit code: 0 = every gate green, 1 = a gate red, 2 = bad invocation or configuration, 3 = not recorded.
+// Exit code: 0 = every gate green (--fix: the task is closed), 1 = a gate red (--fix: dispatch the task), 2 = bad invocation or configuration, 3 = not recorded.
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AGENT_KINDS, derivedId, readQueue, uncommittedChange, writeQueue } from './queue.mjs';
+import { AGENT_KINDS, derivedId, readQueue, setFields, uncommittedChange, writeQueue } from './queue.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_LIMIT = 4 * 1024 * 1024;
@@ -253,18 +257,70 @@ function commitPrefix(prefix, names) {
   return prefix.replace(/<[^>]*>/g, names.join(','));
 }
 
+/** Queue files with an uncommitted change other than recorded commit hashes must not end up in the runner's commit. */
+function assertCommittable(queues, root) {
+  // The commit hashes spec-batch or the loop recorded after each task wait for the next commit of the file: this one.
+  const dirty = queues.filter((q) => tryGit(root, ['status', '--porcelain', '--', q.path]) && uncommittedChange(q) !== 'hashes');
+  if (dirty.length) {
+    throw new GateError(`not recorded: ${dirty.map((q) => relative(root, q.path)).join(', ')} has uncommitted changes - commit them first`);
+  }
+}
+
+/** Commits the state files of the queues as "<commit prefix>: <subject>". Returns the short hash, null without a change. */
+function commitQueues(queues, root, config, subject) {
+  const paths = queues.map((q) => relative(root, q.path));
+  if (!tryGit(root, ['status', '--porcelain', '--', ...paths])) return null;
+  for (const path of paths) if (tryGit(root, ['ls-files', '--error-unmatch', '--', path]) === null) git(root, ['add', '--', path]);
+  const message = `${commitPrefix(config.queue?.commit_prefix ?? 'docs(<queue>)', queues.map((q) => q.name))}: ${subject}`;
+  try {
+    git(root, ['commit', '-m', message, '--', ...paths], { quiet: false });
+  } catch {
+    throw new GateError(`recorded in ${paths.join(', ')}, but the commit failed (pre-commit hook?) - commit it by hand`);
+  }
+  return git(root, ['rev-parse', '--short=9', 'HEAD']);
+}
+
+/**
+ * Closes a fix task whose gates are already green. Returns the exit code: 0 closed, 1 still red (dispatch it). The
+ * gates run without the retry: one green run closes the task, and the gate run at the end checks everything again.
+ */
+async function closeGreenFix(queue, id, { root, base, head, config, options }) {
+  const task = queue.tasks.find((t) => t.id === id);
+  if (!task) throw new GateError(`${queue.name}: no task ${id}`);
+  if (task.kind !== 'fix' || task.status !== 'todo') throw new GateError(`${id} is not an open fix task (${task.kind}, ${task.status})`);
+  const gates = task.gates.map((name) => [...config.gates, ...config.final].find((g) => g.name === name) ?? name);
+  const unknown = gates.filter((g) => typeof g === 'string');
+  if (unknown.length) throw new GateError(`${id}: unknown gate ${unknown.join(', ')}`);
+  if (gates.some((g) => g.run.includes('<base>')) && !base) throw new GateError('a gate command uses <base>, but no base is known - pass --base <commit>');
+  const v = queue.doc.verification;
+  if (v?.status === 'red' && task.gates.every((name) => v.failed?.includes(name))) {
+    const prefix = `${relative(root, queue.dir)}/`;
+    const changed = tryGit(root, ['diff', '--name-only', v.commit]);
+    if (changed !== null && changed.split('\n').every((path) => !path || path.startsWith(prefix))) {
+      console.log(`RED ${id}: nothing changed since the red gate run on ${v.commit} - dispatch it`);
+      return 1;
+    }
+  }
+  const committed = config.queue?.committed !== false;
+  if (committed) assertCommittable([queue], root);
+  const results = await runAll(gates, { ...options, retry: false }, config.parallel);
+  const red = results.filter((r) => !r.ok);
+  if (red.length) {
+    console.log(`RED ${id}: ${red.map((r) => `${r.gate.name} (output: ${r.log})`).join(', ')} - dispatch it`);
+    return 1;
+  }
+  setFields(queue, id, ['status=done', `date=${today()}`, `note=Closed without a run: ${task.gates.join(', ')} already green on ${head}.`]);
+  const commit = committed ? commitQueues([queue], root, config, `${id} closed, its gates are green on ${head}`) : null;
+  console.log(`CLOSED ${id}: ${task.gates.join(', ')} already green on ${head}${commit ? ` (commit ${commit})` : ''}`);
+  return 0;
+}
+
 /** Writes the result into the queues and commits them when the queue is committed. Returns a description. */
 export function record(queues, results, suspects, { root, head, base, config }) {
   const failed = results.filter((r) => !r.ok);
   const status = failed.length ? 'red' : 'green';
   const committed = config.queue?.committed !== false;
-  if (committed) {
-    // The commit hashes spec-batch or the loop recorded after each task wait for the next commit of the file: this one.
-    const dirty = queues.filter((q) => tryGit(root, ['status', '--porcelain', '--', q.path]) && uncommittedChange(q) !== 'hashes');
-    if (dirty.length) {
-      throw new GateError(`not recorded: ${dirty.map((q) => relative(root, q.path)).join(', ')} has uncommitted changes - commit them first`);
-    }
-  }
+  if (committed) assertCommittable(queues, root);
   const added = [...suspects.values()].map((group) => `${group.queue.name}/${addFixTask(group.queue, group.suspect, group.failures, head, root)}`);
   for (const queue of queues) {
     queue.doc.verification = { status, commit: head, date: today() };
@@ -275,33 +331,24 @@ export function record(queues, results, suspects, { root, head, base, config }) 
     }
     writeQueue(queue);
   }
-  let commit = null;
-  const paths = queues.map((q) => relative(root, q.path));
-  if (committed && tryGit(root, ['status', '--porcelain', '--', ...paths])) {
-    for (const path of paths) if (tryGit(root, ['ls-files', '--error-unmatch', '--', path]) === null) git(root, ['add', '--', path]);
-    const message = `${commitPrefix(config.queue?.commit_prefix ?? 'docs(<queue>)', queues.map((q) => q.name))}: gates ${status} at ${head}`;
-    try {
-      git(root, ['commit', '-m', message, '--', ...paths], { quiet: false });
-    } catch {
-      throw new GateError(`recorded in ${paths.join(', ')}, but the commit failed (pre-commit hook?) - commit it by hand`);
-    }
-    commit = git(root, ['rev-parse', '--short=9', 'HEAD']);
-  }
+  const commit = committed ? commitQueues(queues, root, config, `gates ${status} at ${head}`) : null;
   return { status, added, commit };
 }
 
 function parseArgs(argv) {
-  const opts = { dirs: [], record: false, final: false, base: null, only: null };
+  const opts = { dirs: [], record: false, final: false, base: null, only: null, fix: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--record') opts.record = true;
     else if (arg === '--final') opts.final = true;
     else if (arg === '--base') opts.base = argv[++i];
+    else if (arg === '--fix') opts.fix = argv[++i] ?? '';
     else if (arg === '--only') opts.only = (argv[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (arg.startsWith('--')) throw new GateError(`unknown option ${arg}`);
     else opts.dirs.push(arg);
   }
-  if (!opts.dirs.length) throw new GateError('usage: gates.mjs <queue dir> [...] [--record] [--final] [--base <commit>] [--only a,b]');
+  if (!opts.dirs.length) throw new GateError('usage: gates.mjs <queue dir> [...] [--record] [--final] [--base <commit>] [--only a,b] | <queue dir> --fix <id>');
+  if (opts.fix !== null && (!opts.fix || opts.dirs.length !== 1 || opts.record || opts.final || opts.only)) throw new GateError('usage: gates.mjs <queue dir> --fix <id> [--base <commit>]');
   if (opts.record && opts.only) throw new GateError('--record needs the full gate set - drop --only');
   return opts;
 }
@@ -341,6 +388,16 @@ export async function main(argv, { gatesFile, cwd = process.cwd() } = {}) {
   // The repo the logs belong to: two repos with the same directory name would otherwise share the name prefix.
   writeFileSync(join(logDir, '.repo'), `${root}\n`);
   const options = { root, base, logDir, retry: config.retry !== false };
+
+  if (opts.fix !== null) {
+    try {
+      return await closeGreenFix(queues[0], opts.fix, { root, base, head, config, options });
+    } catch (error) {
+      if (!(error instanceof GateError) || !/^(not )?recorded/.test(error.message)) throw error;
+      console.error(error.message);
+      return 3;
+    }
+  }
 
   const started = Date.now();
   const results = await runAll(first, options, config.parallel);

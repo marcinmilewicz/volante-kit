@@ -9,3 +9,10 @@ test('the site pins the released kit version', () => {
   const pinned = config.match(/^kit_version:\s*(\S+)\s*$/m)?.[1];
   assert.equal(pinned, KIT_VERSION, 'docs/_config.yml kit_version must equal package.json version');
 });
+
+test('the README tells people to install this kit version', () => {
+  const readme = readFileSync(join(KIT_ROOT, 'README.md'), 'utf8');
+  const named = [...readme.matchAll(/(?:volante-kit@|chore\(volante-kit\): )(\d+\.\d+\.\d+)/g)].map((m) => m[1]);
+  assert.ok(named.length);
+  assert.deepEqual([...new Set(named)], [KIT_VERSION]);
+});

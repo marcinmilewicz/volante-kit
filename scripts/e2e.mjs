@@ -154,7 +154,7 @@ try {
   check(config.verify.gates.some((g) => g.run === 'npm test'), `init detected no npm test gate: ${JSON.stringify(config.verify.gates)}`);
   if (model) writeFileSync(configPath, JSON.stringify({ ...config, runner: { ...config.runner, model } }, null, 2) + '\n');
   check(/new\s+\.claude\/skills\/spec-run\/spec-run-loop\.sh/.test(kit('diff')), 'diff does not list the loop as new');
-  check(/wrote 11 files/.test(kit('sync')), 'sync did not write the 11 files');
+  check(/wrote \d+ files, removed 0/.test(kit('sync')), 'sync did not write the files');
   check(kit('check').startsWith(`OK volante-kit ${version}`), 'check is not OK after sync');
   writeFileSync(join(REPO, '.claude/settings.json'), JSON.stringify(SETTINGS, null, 2) + '\n');
   mkdirSync(join(REPO, 'docs'));

@@ -16,5 +16,5 @@
     "parallel": true
   },
   "runner": { "model": "opus" },
-  "review": { "base": "origin/staging" }
+  "review": { "mode": "auto", "base": "origin/staging" }
 }

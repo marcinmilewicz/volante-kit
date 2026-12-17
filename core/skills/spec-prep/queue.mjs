@@ -10,6 +10,8 @@
 //                                                           its dependencies, sections 1-4 of its spec
 //   node queue.mjs changes <queue dir>                      the uncommitted change of state.yaml: none, hashes (only
 //                                                           `commit` fields recorded), other, untracked
+//   node queue.mjs files   <queue dir> [...] [--since <commit>]  what the task commits of the queues changed, for a code
+//                                                           review: the specs, then every file with its tasks
 //
 // state.yaml is a strict subset of YAML: whatever this tool accepts, any YAML parser reads the same way, and what it
 // cannot read the same way (anchors, flow mappings, folded or multi-line plain values) is an error with a line
@@ -779,6 +781,63 @@ export function uncommittedChange(queue) {
   return withoutHashes(old) === withoutHashes(queue.doc) ? 'hashes' : 'other';
 }
 
+/**
+ * What a code review of the queues covers: the files changed by the recorded task commits (the most changed first),
+ * each with its tasks from the oldest commit to the newest, and the specs of those tasks. Read from the commits in
+ * state.yaml, not from a branch diff: that would be empty on the base branch and would mix in other people's work.
+ * `since` keeps only the commits after it. Queue files are left out; `missing` lists commits git does not know.
+ */
+export function reviewScope(queues, { since = null } = {}) {
+  const files = new Map();
+  const specs = new Set();
+  const missing = [];
+  const commits = new Map();
+  const prefixes = queues.map((q) => git(q.dir, ['rev-parse', '--show-prefix']));
+  const after = since ? new Set(git(queues[0].dir, ['rev-list', `${since}..HEAD`]).split('\n')) : null;
+  queues.forEach((queue, i) => {
+    for (const task of queue.tasks) {
+      if (!AGENT_KINDS.includes(task.kind) || !task.commit) continue;
+      const name = `${queue.name}/${task.id}`;
+      let hash;
+      try {
+        hash = git(queue.dir, ['rev-parse', '--verify', '--quiet', `${task.commit}^{commit}`]);
+      } catch {
+        missing.push(`${name} ${task.commit}`);
+        continue;
+      }
+      if (after && !after.has(hash)) continue;
+      commits.set(hash, [...(commits.get(hash) ?? []), name]);
+      if (task.spec && existsSync(join(queue.dir, task.spec))) specs.add(`${prefixes[i]}${task.spec}`);
+    }
+  });
+  if (commits.size) {
+    const args = ['-C', queues[0].dir, '-c', 'core.quotePath=false', 'log', '--no-walk=sorted', '--no-renames', '--numstat', '--format=commit %H', ...commits.keys()];
+    const log = execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 });
+    let hash = null;
+    for (const line of log.split('\n')) {
+      if (line.startsWith('commit ')) hash = line.slice(7);
+      const [, added, removed, path] = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/) ?? [];
+      if (!path || prefixes.some((prefix) => path.startsWith(prefix))) continue;
+      const entry = files.get(path) ?? { path, added: 0, removed: 0, tasks: [] };
+      entry.added += Number(added) || 0;
+      entry.removed += Number(removed) || 0;
+      entry.tasks.unshift(...commits.get(hash).map((name) => `${name} ${hash.slice(0, 9)}`));
+      files.set(path, entry);
+    }
+  }
+  const size = (file) => file.added + file.removed;
+  return { files: [...files.values()].sort((a, b) => size(b) - size(a) || (a.path < b.path ? -1 : 1)), specs: [...specs], commits: commits.size, missing };
+}
+
+function formatScope({ files, specs, commits, missing }) {
+  return [
+    `${files.length} files, ${commits} task commits`,
+    ...specs.map((spec) => `spec ${spec}`),
+    ...missing.map((item) => `missing ${item} (git does not know this commit)`),
+    ...files.map((file) => `${file.path}  +${file.added} -${file.removed}  ${file.tasks.join(', ')}`),
+  ].join('\n');
+}
+
 function statusLine(queue, opts) {
   if (queue.error) return `${queue.name}: ${queue.error}`;
   const count = (fn) => queue.tasks.filter(fn).length;
@@ -824,9 +883,13 @@ function main(argv) {
   const kindAt = rest.indexOf('--kind');
   const kind = kindAt === -1 ? null : rest[kindAt + 1];
   if (kindAt !== -1 && !AGENT_KINDS.includes(kind)) throw new Error(`--kind ${kind ?? ''}: one of ${AGENT_KINDS.join(', ')}`);
-  const args = rest.filter((arg, i) => arg !== '--cross-deps' && arg !== '--kind' && (kindAt === -1 || i !== kindAt + 1));
+  const sinceAt = rest.indexOf('--since');
+  const since = sinceAt === -1 ? null : rest[sinceAt + 1];
+  if (sinceAt !== -1 && (command !== 'files' || !since)) throw new Error('--since <commit> belongs to the files command');
+  const isFlag = (i) => [kindAt, sinceAt].some((at) => at !== -1 && (i === at || i === at + 1));
+  const args = rest.filter((arg, i) => arg !== '--cross-deps' && !isFlag(i));
   const usage = () => {
-    process.stderr.write('usage: queue.mjs lint|next|status|pending <queue dir> [...] [--cross-deps]\n       queue.mjs next <queue dir> [--kind task|fix]\n       queue.mjs set <queue dir> <id> key=value [...]\n       queue.mjs show <queue dir> <id>\n       queue.mjs changes <queue dir>\n');
+    process.stderr.write('usage: queue.mjs lint|next|status|pending <queue dir> [...] [--cross-deps]\n       queue.mjs next <queue dir> [--kind task|fix]\n       queue.mjs set <queue dir> <id> key=value [...]\n       queue.mjs show <queue dir> <id>\n       queue.mjs changes <queue dir>\n       queue.mjs files <queue dir> [...] [--since <commit>]\n');
     return 2;
   };
   if (!args.length) return usage();
@@ -864,6 +927,10 @@ function main(argv) {
   if (command !== 'status' && broken.length) {
     process.stderr.write(`${broken.map((q) => `${q.dir}: ${q.error}`).join('\n')}\n`);
     return 1;
+  }
+  if (command === 'files') {
+    process.stdout.write(`${formatScope(reviewScope(queues, { since }))}\n`);
+    return 0;
   }
   if (command === 'next') {
     const task = nextTask(queues[0], { kind });
