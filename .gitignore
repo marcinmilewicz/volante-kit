@@ -11,3 +11,5 @@ docs/.jekyll-cache/
 docs/.jekyll-metadata
 docs/.bundle/
 docs/vendor/
+# Private ideas, not part of the kit.
+ideas.md

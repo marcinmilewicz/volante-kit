@@ -3,9 +3,9 @@
 The version is in `package.json`. Every change to the core, the schema or the format has an entry here; a queue
 format change bumps `format` and describes the migration.
 
-## 0.8.0 - 2026-12-17
+## 0.9.0 - 2026-12-17
 
-- **The code review closes the loop** (kit 0.8.0: `sync` the repos). `/spec-batch <queue> review` runs the queue and
+- **The code review closes the loop** (kit 0.9.0: `sync` the repos). `/spec-batch <queue> review` runs the queue and
   then reviews everything it changed (on a finished queue: only the review); `review.mode: auto` (new key, default
   `ask`) does it after every green run whose changes need it. The review runs in a fresh subagent that only reports.
   `confirmed` findings become derived tasks and go through the same runs, acceptance and gates; a finding that needs
@@ -18,7 +18,6 @@ format change bumps `format` and describes the migration.
   `review.base`, so a queue done on `main` with `review.base: main` (or already pushed) had nothing to review. Now
   `queue.mjs files <queue dirs> [--since <commit>]` (new) reads it from the task commits in `state.yaml`, which also
   keeps other people's commits out and tells which task a file belongs to; `review.base` is only the fallback.
-
 - **A fresh session per stage.** `spec-prep` ends with `/clear` and the `/spec-batch` to run, the `spec-batch` report
   with `/clear` before the next topic, and `spec-batch` started in a long conversation says in one sentence that it
   costs more there. In measured sessions 45% of the tokens were other work in the session of the batch.
@@ -28,11 +27,12 @@ format change bumps `format` and describes the migration.
 - **Fixed: the headless loop ignored `runner.model` and `runner.extra_tools`.** It ran a plain `claude -p` with the
   user's default model and every tool; now it runs the `spec-run` agent (`--agent spec-run`). With `commit.coauthor`
   the run takes the model name for the `Co-Authored-By` line from its environment - the loop never passed one.
-- **Fixed: `npm run e2e`** failed since 0.7.0, because it expected 11 generated files and the `commit` skill is the 12th.
-
-## 0.7.0 - 2026-12-14
-
-- **A `commit` skill** (kit 0.7.0: `sync` the repos). A commit outside the queue, on `haiku` in its own context
+- **Fixed: a run that gave up after a denied command.** With permission rules instead of a bypass, a run that wrote its
+  files through a heredoc and committed in the same command was denied as a whole and stopped with nothing done.
+  `spec-run` now changes files with Edit and Write, keeps commands separate, and splits a joined one that was denied.
+- **Fixed: `npm run e2e`** expects any number of generated files: with the `commit` skill there are 12, not 11.
+- **A `commit` skill** (kit 0.9.0: `sync` the repos; a checkout had it as 0.7.0, which was never
+  published - the published 0.8.0 does not have it). A commit outside the queue, on `haiku` in its own context
   (`context: fork`): the scope is the given paths or the staged index (never guessed), the message comes only
   from the diff and the caller's note (the "why" and the "checked" line only from the note), in
   `language.content` with the subject following `commit.example`, and the user from `git config` is the only
@@ -40,6 +40,25 @@ format change bumps `format` and describes the migration.
   with `--no-verify` or `--amend`, and reports a failed hook instead of fixing files. The agent calls it itself
   when the user asks for a commit. A repo that already has its own `commit` skill gets a "does not come from
   volante-kit" stop on `sync`: move what it adds into the kit, then `sync --adopt`.
+
+## 0.8.0 - 2026-12-03
+
+The launch release: `volante-kit` and `volante-kit-ui` both 0.8.0, the dashboard on the kit of the same version.
+Nothing in the queue format or the generated skills changes except the version in their header, so `sync` your
+repos when convenient (`check` reports them as older until then).
+
+- **npm links to the repo and the website.** Both packages (`volante-kit`, and `volante-kit-ui` through
+  `ui/scripts/package.mjs`) gain `homepage`, `repository` and `bugs`, so their npm pages link to GitHub, the website
+  and the issues.
+- **The CLI says what it is.** `volante-kit` without a command starts with the kit's one-line pitch: a deterministic
+  software factory loop for Claude Code.
+- **CI.** GitHub Actions runs the kit's tests and the dashboard's typecheck, tests and build on Linux and macOS, Node
+  22 and 24, for every push to `main` and every pull request.
+- **For contributors.** `CONTRIBUTING.md`, `SECURITY.md` (private reporting through GitHub, and what is in scope:
+  the dashboard's host, token and Origin checks, the headless loop, where the CLI writes), issue forms for bugs and
+  ideas, and a pull request checklist.
+- **The README** opens with the logo, badges, a two-line quick start and a GIF of an agent at work in the dashboard.
+- **Dashboard test fix:** the `--allow-host` test sent a body with a GET, which the server read as the next request.
 
 ## 0.6.2 - 2026-12-03
 

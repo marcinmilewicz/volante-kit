@@ -141,6 +141,12 @@ function fakeRepo() {
   return repo;
 }
 
+test('a run edits with Edit and Write and keeps commands separate, so permission rules let it through', () => {
+  for (const path of ['.agents/skills/spec-run/SKILL.md', '.claude/agents/spec-run.md']) {
+    assert.match(filesOf('monorepo-batch')[path], /Change files with Edit and Write, not through the shell/, path);
+  }
+});
+
 test('a finished stage points to a fresh session; the loop runs the spec-run agent', () => {
   const files = filesOf('monorepo-batch');
   assert.match(files['.agents/skills/spec-prep/SKILL.md'], /otherwise `\/clear` and then\s+`\/spec-batch <queue>`/);

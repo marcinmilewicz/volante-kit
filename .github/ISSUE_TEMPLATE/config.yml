@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Website and docs
+    url: https://marcinmilewicz.github.io/volante-kit/
+    about: How the loop works, the queue format, the dashboard - and a live demo.
+  - name: Report a vulnerability
+    url: https://github.com/marcinmilewicz/volante-kit/security/advisories/new
+    about: Privately, not as an issue - see SECURITY.md.

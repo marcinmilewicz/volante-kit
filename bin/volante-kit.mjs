@@ -9,7 +9,7 @@ import { initFiles } from '../lib/init.mjs';
 import { applyPlan, planConfig, planRepo } from '../lib/migrate.mjs';
 import { STATE_FILE, formatResult, lintQueue } from '../core/skills/spec-prep/queue.mjs';
 
-const USAGE = `volante-kit ${KIT_VERSION} - queue skills (spec-prep, spec-batch, spec-run) generated into your repos
+const USAGE = `volante-kit ${KIT_VERSION} - a deterministic software factory loop for Claude Code: spec-prep, spec-batch, spec-run in every repo
 
   volante-kit init    [repo]                           create .volante-kit/ with values detected from the repo
   volante-kit diff    [repo] [--config <file>] [--full]  what sync would change (writes nothing)

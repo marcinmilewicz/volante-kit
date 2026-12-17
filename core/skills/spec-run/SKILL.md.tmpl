@@ -118,6 +118,14 @@ task in `depends_on` that takes care of it, is a hard blocker (see Statuses).
    without which a `Done when` item cannot be met - change it, and name the
    file and the item that required it in the commit message.
 
+   Change files with Edit and Write, not through the shell (`cat >`, a
+   heredoc, `sed -i`), and do not join edits, `queue.mjs set` and
+   `git commit` into one command. Permission rules allow edits and single
+   commands; a joined command that holds anything else is denied as a whole.
+   When that happens, do the edits with Edit and Write and run the commands
+   one by one. A single command that is denied stays denied - do not look for
+   a way around it.
+
    A `fix` task was added by the gate run: its scope names the red gates and
    the suspect files, and the command that shows the error - run it first
    (the queue never holds gate output), or read the output file when the prompt
