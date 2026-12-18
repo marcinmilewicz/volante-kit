@@ -19,8 +19,8 @@ body:
       label: Versions
       description: "`volante-kit --version`, the volante-kit-ui version (`npm ls -g volante-kit-ui`, or the one you ran with npx), `node --version`, `claude --version`."
       placeholder: |
-        volante-kit 0.8.0
-        volante-kit-ui 0.8.0
+        volante-kit 0.9.0
+        volante-kit-ui 0.9.0
         node v22.18.0
         claude 2.x.x
       render: text

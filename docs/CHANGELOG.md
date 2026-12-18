@@ -5,6 +5,9 @@ format change bumps `format` and describes the migration.
 
 ## 0.9.0 - 2026-12-17
 
+`volante-kit-ui` 0.9.0 has no changes of its own: it is the dashboard on the kit 0.9.0 (0.8.0 pinned the kit 0.8.0,
+which reports `review.mode` as an unknown key and has no `queue.mjs files`).
+
 - **The code review closes the loop** (kit 0.9.0: `sync` the repos). `/spec-batch <queue> review` runs the queue and
   then reviews everything it changed (on a finished queue: only the review); `review.mode: auto` (new key, default
   `ask`) does it after every green run whose changes need it. The review runs in a fresh subagent that only reports.
